@@ -105,3 +105,7 @@ tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬�
 ```
 
 Ayarların tamamı (port, klasörler) `.env.example` içinde.
+
+## Lisans
+
+[MIT](LICENSE). Kurulumda indirilen [go2rtc](https://github.com/AlexxIT/go2rtc) (MIT) ve [FFmpeg](https://ffmpeg.org/legal.html) (GPL derlemesi) kendi lisanslarıyla dağıtılır; bu depoda yer almazlar.
