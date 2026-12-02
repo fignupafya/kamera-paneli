@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kameralar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="appbar">
+    <a href="#/" class="brand">Kameralar</a>
+    <button id="add-camera" class="btn">
+      <span data-icon="plus"></span> Kamera ekle
+    </button>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- Ana sayfa: bütün kameralar -->
+  <main id="home" class="home">
+    <div class="viewbar">
+      <nav id="view-tabs" class="view-tabs" aria-label="Görünümler"></nav>
+      <button id="new-view" class="btn ghost small" title="Kendi kamera düzeninizi oluşturun">
+        <span data-icon="plus"></span> Yeni görünüm
+      </button>
+      <span class="spacer"></span>
+      <button id="edit-view" class="btn small"><span data-icon="edit"></span> Düzenle</button>
+    </div>
+
+    <!-- Görünüm düzenleme: ad, sütun, kamera ekleme; sıralama ızgarada sürükleyerek -->
+    <section id="view-editor" class="view-editor" hidden>
+      <div class="view-editor-row">
+        <label class="field compact" id="view-name-field">Ad <input id="view-name" maxlength="40" autocomplete="off"></label>
+        <label class="field compact">Sütun
+          <select id="view-columns">
+            <option value="0">Otomatik</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <button id="delete-view" class="btn ghost danger small">Görünümü sil</button>
+        <button id="cancel-view" class="btn ghost small">Vazgeç</button>
+        <button id="save-view" class="btn primary small">Bitti</button>
+      </div>
+      <div class="view-editor-row" id="view-add-row">
+        <span class="muted">Ekle:</span>
+        <div id="view-add" class="chips"></div>
+      </div>
+      <p class="muted hint">Kutuları sürükleyerek ya da ◀ ▶ ile sıralayın.</p>
+    </section>
+
+    <section id="grid" class="grid"></section>
+    <div id="empty" class="empty" hidden></div>
+  </main>
+
+  <!-- Tek kamera: canlı görüntü / kayıt, kontroller, kayıt listesi -->
+  <main id="camera-page" class="camera-page" hidden>
+    <div class="camera-bar">
+      <a href="#/" class="btn ghost" title="Izgaraya dön (Esc)"><span data-icon="grid"></span> Izgara</a>
+      <nav id="switcher" class="switcher" aria-label="Kameralar"></nav>
+      <button id="edit-current" class="btn ghost" title="Düzenle"><span data-icon="edit"></span></button>
+    </div>
+
+    <div class="camera-layout" id="camera-layout">
+      <div class="stage" id="stage">
+        <div id="live-slot" class="live-slot"></div>
+        <video id="playback" playsinline controls hidden></video>
+        <div id="stage-message" class="stage-message" hidden></div>
+
+        <div class="stage-top">
+          <div class="stage-title">
+            <span id="stage-name"></span>
+            <span id="stage-badge" class="badge"></span>
+          </div>
+          <div class="stage-actions">
+            <button class="btn small talk" id="talk" title="Kameranın hoparlöründen konuşun" hidden>
+              <span data-icon="mic"></span> <span class="talk-label">Konuş</span>
+            </button>
+            <button class="icon-btn" id="prev-camera" title="Önceki kamera (←)"><span data-icon="left"></span></button>
+            <button class="icon-btn" id="next-camera" title="Sonraki kamera (→)"><span data-icon="right"></span></button>
+            <button class="icon-btn" id="fullscreen" title="Tam ekran (F)"><span data-icon="expand"></span></button>
+          </div>
+        </div>
+
+        <div class="stage-bottom" id="playback-bar" hidden>
+          <button class="btn small" id="prev-recording"><span data-icon="left"></span> Önceki kayıt</button>
+          <button class="btn small" id="next-recording">Sonraki kayıt <span data-icon="right"></span></button>
+          <span class="spacer"></span>
+          <button class="btn small" id="compat-play" title="Görüntü donuyorsa kaydı her tarayıcıda çalışan 720p biçimde açar" hidden>Görüntü donuyor mu?</button>
+          <button class="btn small live" id="back-to-live"><span class="dot"></span> Canlıya dön</button>
+        </div>
+      </div>
+
+      <aside class="side" id="side" hidden>
+        <div class="tabs" id="side-tabs" role="tablist"></div>
+        <div class="side-body" id="side-controls" hidden></div>
+        <div class="side-body" id="side-recordings" hidden>
+          <div class="day-picker">
+            <button class="icon-btn" id="day-prev" title="Önceki gün"><span data-icon="left"></span></button>
+            <select id="recording-day" aria-label="Gün"></select>
+            <button class="icon-btn" id="day-next" title="Sonraki gün"><span data-icon="right"></span></button>
+          </div>
+          <div id="recording-list" class="recording-list"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Kamera ekleme / düzenleme -->
+  <dialog id="editor" class="sheet">
+    <form id="editor-form" method="dialog">
+      <header class="sheet-head">
+        <h2 id="editor-title"></h2>
+        <button type="button" class="icon-btn" data-close title="Kapat"><span data-icon="close"></span></button>
+      </header>
+      <div class="sheet-body">
+        <label class="field">Ad <input name="name" required placeholder="Örn. Bahçe" autocomplete="off"></label>
+        <label class="field">Tür <select name="kind" id="kind-select"></select></label>
+        <div id="kind-fields" class="fields"></div>
+        <p id="editor-message" class="message" hidden></p>
+      </div>
+      <footer class="sheet-foot">
+        <button type="button" id="delete-camera" class="btn ghost danger" hidden>Sil</button>
+        <span class="spacer"></span>
+        <button type="button" id="test-connection" class="btn">Bağlantıyı dene</button>
+        <button type="submit" class="btn primary">Kaydet</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <template id="tile-template">
+    <article class="tile">
+      <div class="tile-media">
+        <p class="tile-note" hidden></p>
+      </div>
+      <a class="tile-hit" href="#"></a>
+      <span class="tile-name"></span>
+      <div class="tile-actions">
+        <button class="icon-btn" data-action="fullscreen" title="Tam ekran"><span data-icon="expand"></span></button>
+        <button class="icon-btn" data-action="edit" title="Kamera ayarları"><span data-icon="edit"></span></button>
+      </div>
+      <!-- yalnızca görünüm düzenlenirken -->
+      <div class="tile-arrange">
+        <button class="icon-btn" data-move="-1" title="Öne al"><span data-icon="left"></span></button>
+        <button class="icon-btn" data-move="1" title="Arkaya al"><span data-icon="right"></span></button>
+        <button class="icon-btn" data-remove title="Bu görünümden çıkar"><span data-icon="close"></span></button>
+      </div>
+    </article>
+  </template>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

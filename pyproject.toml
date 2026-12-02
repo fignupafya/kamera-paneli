@@ -1,0 +1,9 @@
+[project]
+name = "kamera-paneli"
+version = "0.1.0"
+description = "Ev kameralarını tek bir web sayfasından izleme ve yönetme"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,4 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-dotenv>=1.0
+pytapo>=3.3  # Tapo kameraların kendi API'si (cihaz bilgisi; ileride SD kart kayıtları)

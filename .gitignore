@@ -1,0 +1,12 @@
+# Kameralar ve şifreleri, go2rtc ayarı (şifreli adresler içerir)
+data/
+.env
+
+# Programlar (go2rtc, ffmpeg) eski sürümlerde burada olabilir; artık %LOCALAPPDATA% altında
+bin/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

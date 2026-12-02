@@ -1,0 +1,107 @@
+# Kamera Paneli
+
+Evdeki IP kameraları tek bir web sayfasından izlemek ve yönetmek için yerel bir panel. Bulut yok, abonelik yok; her şey kendi bilgisayarınızda çalışır.
+
+![Kamera ızgarası](docs/screenshots/1-izgara.png)
+
+<sub>Ekran görüntülerindeki kamera görüntüleri gizlilik için bulanıklaştırılmıştır.</sub>
+
+## Özellikler
+
+- **Canlı izleme**: düşük gecikmeli (WebRTC), ızgara ya da tek kamera, tam ekran, kameralar arası ← / → ile geçiş.
+- **TP-Link Tapo**: mobil uygulamadaki gibi döndürme ve kayıtlı konumlar, gece görüşü, ışık, mikrofon/hoparlör, algılama ayarları, **iki yönlü konuşma** ve **SD karttaki kayıtları izleme**.
+- **ONVIF**: Hikvision, Dahua, Reolink ve çoğu IP kamera. Yayın adresi kameradan öğrenilir; döndürme, konumlar ve gündüz/gece modu desteklenir.
+- **RTSP**: XMeye/NetSurveillance kayıt cihazları, Hikvision, Dahua için hazır şablonlar ya da elle yazılan adres.
+- **Görünümler**: kendi kamera gruplarınızı oluşturun, sürükleyerek sıralayın, sütun sayısını seçin.
+- **Kameraya sorarak çalışır**: hangi kameranın neyi desteklediği koda yazılmamıştır. Panel kameraya sorar; desteklenmeyen ayarı göstermez.
+- **Telefondan da kullanılır.**
+
+| Kamera sayfası ve kontroller | Kayıt izleme |
+|---|---|
+| ![Kontroller](docs/screenshots/2-kamera-kontroller.png) | ![Kayıtlar](docs/screenshots/3-kayit-izleme.png) |
+
+| Görünüm düzenleme | Kamera ekleme | Telefon |
+|---|---|---|
+| ![Görünüm düzenleme](docs/screenshots/4-gorunum-duzenleme.png) | ![Kamera ekle](docs/screenshots/5-kamera-ekle.png) | <img src="docs/screenshots/6-telefon.png" width="200" alt="Telefon görünümü"> |
+
+## Kurulum ve çalıştırma
+
+Gerekenler: Windows, [Python 3.11+](https://www.python.org/downloads/).
+
+```powershell
+git clone https://github.com/fignupafya/kamera-paneli.git
+cd kamera-paneli
+.\baslat.bat
+```
+
+`baslat.bat` ilk açılışta gerekenleri kendisi kurar (birkaç dakika sürer) ve paneli **http://localhost:8080** adresinde açar:
+
+| Ne | Nereye | Neden |
+|---|---|---|
+| Python ortamı ve paketler | `%LOCALAPPDATA%\kamera-paneli\venv` | Uygulamanın kendisi |
+| [go2rtc](https://github.com/AlexxIT/go2rtc) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera görüntüsünü tarayıcıya taşır |
+| [ffmpeg](https://github.com/BtbN/FFmpeg-Builds) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera kayıtlarını oynatılabilir videoya çevirir |
+
+Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez. Kapatmak için açılan pencereyi kapatın.
+
+**Telefondan açmak:** `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
+
+## Kamera ekleme
+
+Sağ üstte **Kamera ekle**. **Bağlantıyı dene** bilgileri kaydetmeden dener ve sorun varsa ne yapılacağını söyler.
+
+### TP-Link Tapo
+- **IP adresi** ve **TP-Link hesap şifresi** (Tapo uygulamasına giriş yaptığınız hesabın şifresi) yeterli. E-posta sorulmaz: Tapo uygulaması da kameraya ev ağında `admin` kullanıcısı ve bu şifreyle bağlanır.
+- Önce Tapo uygulamasında **Ben → Üçüncü Taraf Hizmetleri → Üçüncü Taraf Uyumluluğu**'nu açın (bazı sürümlerde *Tapo Lab* altında). Kapalıyken yeni firmware'li kameralar doğru şifreyi de reddeder.
+- Kameraya modemden **sabit IP** vermeniz önerilir.
+
+### ONVIF
+- IP, ONVIF portu (çoğunda 80; Tapo'da 2020), kullanıcı adı ve şifre. Kameranın web arayüzünde ONVIF'in açık olması gerekebilir.
+
+### RTSP
+- **Adres şablonu**ndan cihazınızı seçin (IP, kullanıcı, şifre ve kanaldan adres kurulur) ya da RTSP adresini kendiniz yazın. Yeni şablon eklemek için `app/adapters/rtsp.py` içindeki `TEMPLATES` listesine bir satır yeter.
+
+## Kullanım
+
+- **Kısayollar** (kamera sayfasında): ← / → önceki/sonraki kamera, **F** tam ekran, **Esc** ızgaraya dönüş.
+- **Görünümler:** **Yeni görünüm** ile grup oluşturun; **Düzenle** ile sürükleyerek ya da ◀ ▶ ile sıralayın, kamera ekleyip çıkarın, sütun sayısını seçin. "Tümü" her kamerayı içerir.
+- **Kayıtlar (Tapo):** gün seçin, kayıtlar saat saat listelenir; bir kayıt bitince sıradaki oynar. Tarayıcınız bir kaydı oynatırken donarsa panel bunu fark eder ve kaydı her tarayıcıda çalışan 720p biçimde sürdürür.
+- **Konuşma (Tapo):** görüntünün üzerindeki **Konuş** düğmesi. Tarayıcılar mikrofonu yalnızca güvenli bağlantıda verdiği için paneli `localhost` üzerinden açın.
+
+## Güvenlik ve gizlilik
+
+- Kamera bilgileri ve şifreler yalnızca bu bilgisayarda, `data/` klasöründe tutulur ve git'e eklenmez. Şifreler tarayıcıya hiç gönderilmez.
+- **Kilitlenme koruması:** Tapo kameralar hatalı girişte kendini kilitler. Panel yanlış şifreyi kaydetmez, reddedilen şifreyi tekrar denemez, kameranın bildirdiği kilit süresi boyunca bağlanmaz ve şifre sonradan geçersiz olursa o kameranın yayınını durdurur.
+- Panel varsayılan olarak yalnızca bu bilgisayardan açılır. İnternete açmayın; dışarıdan erişim için Tailscale gibi bir VPN kullanın.
+
+## Mimari
+
+```
+tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬─▶ CameraRepository (JSON)
+   │                                                     ├─▶ StreamServer (go2rtc)
+   │                                                     └─▶ kamera türleri (app/adapters/)
+   │                                                           ├─ tapo  ─▶ integrations/tapo.py (pytapo)
+   │                                                           ├─ onvif ─▶ integrations/onvif.py (SOAP)
+   │                                                           └─ rtsp  (şablonlar)
+   └──────────── canlı görüntü (go2rtc, WebRTC/MSE) ──┘
+```
+
+| Bölüm | Görevi |
+|---|---|
+| `app/adapters/` | Kamera türleri: formda ne sorulur, yayın adresi nasıl kurulur, bağlantı nasıl denenir, hangi yetenekler var. |
+| `app/capabilities.py` | Yayın dışı yeteneklerin ortak arayüzleri: `ControlPanel` (ayarlar, komutlar, PTZ), `RecordingSource` (kameranın kayıtları). |
+| `app/integrations/` | Markaların kendi API'leri. pytapo'yu ve ONVIF'i yalnızca buradaki dosyalar tanır. |
+| `app/service.py`, `app/views.py` | İş kuralları: kameralar, şifrelerin korunması, yayınların eşitlenmesi, görünümler. |
+| `app/streaming.py`, `app/media.py`, `app/recording_cache.py` | go2rtc süreci, kayıtların tarayıcıya uygun hale getirilmesi ve önbelleği. |
+| `web/js/` | Arayüz modülleri; kontrol paneli sunucunun bildirdiği listeden çizilir, arayüz markayı bilmez. |
+
+**Yeni marka:** `app/integrations/` altına API istemcisi, `app/adapters/` altına `CameraAdapter`'dan türeyen bir sınıf yazın ve `app/adapters/__init__.py` listesine ekleyin. Form ve kontrol paneli kendiliğinden oluşur.
+
+## Geliştirme
+
+```powershell
+& "$env:LOCALAPPDATA\kamera-paneli\venv\Scripts\python.exe" -m pip install -r requirements-dev.txt
+& "$env:LOCALAPPDATA\kamera-paneli\venv\Scripts\python.exe" -m pytest
+```
+
+Ayarların tamamı (port, klasörler) `.env.example` içinde.
