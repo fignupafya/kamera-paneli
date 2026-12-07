@@ -22,12 +22,15 @@ from pathlib import Path
 
 from app.config import PROJECT_DIR, Settings, _default_local_dir
 from app.i18n import system_language, translate
+from app.control_api import TOKEN_HEADER, read_token
 from app.system import HANDOVER_EXIT, SystemIntegration
 
 CREATE_NO_WINDOW = 0x08000000  # Windows: alt süreç görünmez bir konsolla açılsın
 CREATE_SUSPENDED = 0x00000004
 RESTART_DELAY = 10  # saniye
 WATCH_INTERVAL = 15  # saniye: arka plandaki panelin durumu bu aralıkla yoklanır
+# Arka plandaki panel simgeden kapatıldı: bir sonraki açılışa dek simge kendi panelini açar (start.ps1 siler)
+STOPPED_FLAG = "background-stopped"
 
 
 class ProcessGroup:
@@ -290,7 +293,36 @@ class TrayApp:
                 pass  # durum yoklaması simgeyi düşürmesin
             threading.Event().wait(WATCH_INTERVAL)
 
-    def hide_icon(self, *_):
+    def _control(self, action: str) -> bool:
+        """Arka plandaki panele "restart" ya da "stop" der (control_api; yalnızca bu bilgisayardan, anahtarla)."""
+        token = read_token(self.settings.local_dir)
+        if not token:
+            return False
+        request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/control/{action}", data=b"",
+                                         method="POST", headers={TOKEN_HEADER: token})
+        try:
+            with urllib.request.urlopen(request, timeout=5):
+                return True
+        except Exception:
+            return False
+
+    def restart_background(self, *_):
+        def work():
+            self._title(self.say("Kamera Paneli: yeniden başlatılıyor…"))
+            if not self._control("restart"):
+                self._notify(self.say("Arka plandaki panele ulaşılamadı."))
+            threading.Event().wait(3)
+            self.check_background_panel()
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def stop_background(self, *_):
+        """Arka plandaki paneli kapatır, simge de kapanır. Panel bir sonraki açılışta yine başlar; o zamana
+        dek start.bat / kısayol paneli simgeyle (bu oturumda) açar."""
+        self._control("stop")
+        flag = self.settings.local_dir / STOPPED_FLAG
+        flag.parent.mkdir(parents=True, exist_ok=True)
+        flag.write_text("Arka plandaki panel simgeden kapatıldı.\n", encoding="utf-8")
         self.quitting = True
         if self.icon:
             self.icon.stop()
@@ -298,14 +330,15 @@ class TrayApp:
     def _menu(self):
         import pystray
 
-        if self.attached:  # panel arka planda görevle çalışıyor: kapatma/yeniden başlatma Ayarlar'dan
+        if self.attached:  # panel arka planda görevle çalışıyor: simge ona bağlanır
             return pystray.Menu(
                 pystray.MenuItem(self.say("Paneli aç"), self.open_panel, default=True),
                 pystray.MenuItem(self.say("Ağ erişimine izin ver"), self.allow_network,
                                  visible=lambda item: self.firewall_missing),
+                pystray.MenuItem(self.say("Yeniden başlat"), self.restart_background),
                 pystray.MenuItem(self.say("Log dosyaları"), self.open_logs),
                 pystray.Menu.SEPARATOR,
-                pystray.MenuItem(self.say("Simgeyi gizle"), self.hide_icon),
+                pystray.MenuItem(self.say("Paneli kapat"), self.stop_background),
             )
         return pystray.Menu(
             pystray.MenuItem(self.say("Paneli aç"), self.open_panel, default=True),  # simgeye tıklayınca
@@ -342,8 +375,10 @@ def main(argv: list[str]) -> int:
     at_login = "--autostart" in argv  # Başlangıç klasöründen: tarayıcı açılmasın
     app = TrayApp(settings)
     app.open_browser_on_start = not at_login
-    # "Bilgisayar açılınca" açıksa panel görevle çalışır (ya da birazdan başlar): kendi panelini açma, ona bağlan
-    app.attached = app.system.autostart_mode() == "boot"
+    # "Bilgisayar açılınca" açıksa panel görevle çalışır (ya da birazdan başlar): kendi panelini açma, ona bağlan.
+    # Simgeden kapatıldıysa bir sonraki açılışa dek görev çalışmaz: o zaman paneli bu simge açar.
+    stopped = (settings.local_dir / STOPPED_FLAG).exists()
+    app.attached = app.system.autostart_mode() == "boot" and not stopped
     if not app.attached and panel_answers(app.port):
         # Zaten çalışıyor (başka bir simgeyle): ikinci kopya açma; elle açıldıysa paneli göster.
         if not at_login:

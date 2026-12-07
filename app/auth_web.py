@@ -25,6 +25,7 @@ MIN_PASSWORD = 8
 PUBLIC_PATHS = frozenset({
     "/login.html", "/style.css", "/js/login.js", "/js/i18n.js", "/js/i18n-en.js", "/favicon.ico",
     "/api/auth/login", "/api/auth/status", "/api/auth/reset",
+    "/api/control/restart", "/api/control/stop",  # kendi anahtarıyla korunur (control_api)
 })
 
 

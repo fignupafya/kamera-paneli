@@ -48,6 +48,8 @@ if ($Background) {
     # Started by Task Scheduler at boot: no window, no browser. Each start overwrites the previous log.
     # Settings can switch this off without administrator rights: the task then finds this file and stops.
     if (Test-Path (Join-Path $localDir 'autostart-off')) { exit 0 }
+    # Stopped from the tray icon earlier: that lasts until the next boot (this run).
+    Remove-Item (Join-Path $localDir 'background-stopped') -Force -ErrorAction SilentlyContinue
     # Turned on from Settings: the panel that asked is closing now. Wait until it has let go of its ports.
     $go2rtcPort = 1984
     if (Test-Path $envFile) {

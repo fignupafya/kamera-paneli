@@ -207,7 +207,9 @@ EN: dict[str, str] = {
         "Other devices cannot reach the panel: Windows Firewall does not allow this port. "
         "Right-click the icon and choose \"Allow network access\".",
     "Ağ erişimine izin ver": "Allow network access",
-    "Simgeyi gizle": "Hide icon",
+    "Arka plandaki panele ulaşılamadı.": "Could not reach the background panel.",
+    "Bu işlem yalnızca paneli çalıştıran bilgisayardaki simgeden yapılabilir.":
+        "This can only be done from the tray icon on the computer that runs the panel.",
     "Panel için yeni şifre belirleyin (en az 8 karakter). Yazarken ekranda görünmez.":
         "Choose a new password for the panel (at least 8 characters). It is not shown while you type.",
     "Şifre: ": "Password: ",

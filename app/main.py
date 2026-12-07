@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app import auth_web, live_proxy, settings_api
+from app import auth_web, control_api, live_proxy, settings_api
 from app.api import router
 from app.auth import Sessions
 from app.auth_web import AuthGuard, AuthState
@@ -51,6 +51,7 @@ def create_app(
     streams: StreamServer | None = None,
     views: ViewRepository | None = None,
     system: SystemIntegration | None = None,
+    control_token: str | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.expose_tools_on_path()
@@ -93,7 +94,11 @@ def create_app(
     app.state.request_restart = lambda: setattr(app.state, "restart_requested", True)
     app.state.handover_requested = False
     app.state.request_handover = lambda: setattr(app.state, "handover_requested", True)
+    app.state.stop_requested = False
+    app.state.request_stop = lambda: setattr(app.state, "stop_requested", True)
+    app.state.control_token = control_token  # simgenin "yeniden başlat / kapat" anahtarı (control_api)
     app.include_router(auth_web.router)
+    app.include_router(control_api.router)
     app.include_router(live_proxy.router)
     app.include_router(settings_api.router)
     app.include_router(router)
@@ -118,6 +123,7 @@ def run() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    control_token = control_api.create_token(Settings().local_dir)  # simge bununla yeniden başlatır / kapatır
     while True:  # ayarlar ekranı port/ağ değiştirince süreç kapanmadan yeni ayarlarla yeniden başlar
         settings = Settings()
         language = system_language(settings.language)
@@ -126,7 +132,7 @@ def run() -> None:
         if settings.lan_access and not settings.panel_password_hash:
             print(translate("UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. "
                             "Ayarlar'dan şifre koyun.", language), flush=True)
-        app = create_app(settings)
+        app = create_app(settings, control_token=control_token)
         # açık canlı görüntü bağlantıları kapanmayı bekletmesin
         server = uvicorn.Server(uvicorn.Config(app, host=settings.host, port=settings.port,
                                                timeout_graceful_shutdown=3, access_log=False))
@@ -139,13 +145,18 @@ def run() -> None:
             app.state.handover_requested = True
             threading.Timer(0.5, setattr, args=(server, "should_exit", True)).start()
 
+        def stop(app=app, server=server):
+            app.state.stop_requested = True
+            threading.Timer(0.5, setattr, args=(server, "should_exit", True)).start()
+
         app.state.request_restart = restart
         app.state.request_handover = handover
+        app.state.request_stop = stop
         server.run()
         if app.state.handover_requested:
             sys.exit(HANDOVER_EXIT)  # simge de kapansın; panel artık açılışta başlayan görevle çalışıyor
-        if not app.state.restart_requested:
-            break
+        if app.state.stop_requested or not app.state.restart_requested:
+            break  # çıkış kodu 0: Görev Zamanlayıcı paneli yeniden açmaz
         _reload_env(settings.env_file)
 
 

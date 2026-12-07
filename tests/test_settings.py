@@ -184,3 +184,25 @@ def test_boot_autostart_needs_someone_at_the_computer(secured):
     system.task, system.interactive = True, False  # görev kurulu ve panel görevle çalışıyor: yönetici gerekmez
     response = c.put("/api/settings/autostart", json={"mode": "boot"}, headers={"X-Forwarded-For": "100.64.0.5"})
     assert response.status_code == 200
+
+
+def test_control_endpoints_need_the_icon_token_and_this_computer(tmp_path, repository, streams, view_repository):
+    # Simge arka plandaki paneli bu uçlarla kapatır / yeniden başlatır: şifre değil, anahtar gerekir
+    settings = Settings(panel_password_hash=hash_password(PASSWORD, iterations=1000), data_dir=tmp_path,
+                        env_file=tmp_path / ".env")
+    app = create_app(settings, repository=repository, streams=streams, views=view_repository,
+                     system=FakeSystem(), control_token="anahtar-123")
+    with TestClient(app) as c:
+        assert c.post("/api/control/stop").status_code == 403  # anahtarsız
+        assert c.post("/api/control/stop", headers={"X-Control-Token": "yanlis"}).status_code == 403
+        remote = {"X-Control-Token": "anahtar-123", "X-Forwarded-For": "100.64.0.5"}
+        assert c.post("/api/control/stop", headers=remote).status_code == 403  # başka cihazdan
+        assert not app.state.stop_requested
+        ok = {"X-Control-Token": "anahtar-123"}
+        assert c.post("/api/control/restart", headers=ok).status_code == 200 and app.state.restart_requested
+        assert c.post("/api/control/stop", headers=ok).status_code == 200 and app.state.stop_requested
+
+
+def test_control_endpoints_are_off_without_a_token(local):
+    c, app, _, _ = local
+    assert c.post("/api/control/stop", headers={"X-Control-Token": ""}).status_code == 403
