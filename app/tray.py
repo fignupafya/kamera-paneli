@@ -1,0 +1,253 @@
+"""Bildirim alanı (saatin yanı) simgesi: paneli pencere açmadan arka planda çalıştırır.
+
+baslat.bat bunu `pythonw -m app.tray` ile açar. Panelin kendisi ayrı bir süreçte, görünmez bir konsolla
+çalışır; böylece onun açtığı go2rtc ve ffmpeg de pencere açmaz. Çıktı %LOCALAPPDATA%\\kamera-paneli\\logs'a
+yazılır. Simgeden panel açılır, yeniden başlatılır ya da kapatılır. Panel beklenmedik şekilde kapanırsa
+simge bunu bildirir ve paneli yeniden açar.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+from app.config import PROJECT_DIR, Settings, _default_local_dir
+from app.i18n import system_language, translate
+
+CREATE_NO_WINDOW = 0x08000000  # Windows: alt süreç görünmez bir konsolla açılsın
+CREATE_SUSPENDED = 0x00000004
+RESTART_DELAY = 10  # saniye
+
+
+class ProcessGroup:
+    """Windows iş nesnesi (job): panel ve onun açtığı her süreç (go2rtc, ffmpeg) tek grupta toplanır.
+
+    Panel çökse bile arkada sahipsiz go2rtc kalmaz; bu simge uygulaması kapanınca (hatta zorla
+    kapatılsa bile) grubun tamamı Windows tarafından kapatılır.
+    """
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+
+        class IoCounters(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_ulonglong) for n in ("r", "w", "o", "rb", "wb", "ob")]
+
+        class BasicLimits(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_longlong), ("PerJobUserTimeLimit", ctypes.c_longlong),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class ExtendedLimits(ctypes.Structure):
+            _fields_ = [("Basic", BasicLimits), ("Io", IoCounters), ("ProcessMemoryLimit", ctypes.c_size_t),
+                        ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                        ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+        self._handle = self._kernel32.CreateJobObjectW(None, None)
+        limits = ExtendedLimits()
+        limits.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        self._kernel32.SetInformationJobObject(wintypes.HANDLE(self._handle), 9, ctypes.byref(limits),
+                                               ctypes.sizeof(limits))
+        self._ntdll = ctypes.WinDLL("ntdll")
+
+    def add_suspended(self, process: subprocess.Popen) -> None:
+        """CREATE_SUSPENDED ile açılmış süreci gruba ekleyip başlatır (alt süreç açmadan önce gruba girsin)."""
+        from ctypes import wintypes
+
+        handle = wintypes.HANDLE(int(process._handle))
+        self._kernel32.AssignProcessToJobObject(wintypes.HANDLE(self._handle), handle)
+        self._ntdll.NtResumeProcess(handle)
+
+    def kill_all(self) -> None:
+        from ctypes import wintypes
+
+        self._kernel32.TerminateJobObject(wintypes.HANDLE(self._handle), 1)
+
+
+def icon_image(size: int = 64):
+    """Mavi zemin üzerinde beyaz kamera."""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    s = size / 64
+    draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=14 * s, fill=(79, 140, 255, 255))
+    draw.rounded_rectangle((10 * s, 20 * s, 42 * s, 46 * s), radius=5 * s, fill="white")  # gövde
+    draw.polygon([(42 * s, 30 * s), (55 * s, 22 * s), (55 * s, 44 * s), (42 * s, 36 * s)], fill="white")  # mercek
+    draw.ellipse((15 * s, 26 * s, 23 * s, 34 * s), fill=(79, 140, 255, 255))  # kayıt ışığı
+    return image
+
+
+def panel_answers(port: int, timeout: float = 1.0) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/auth/status", timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+class TrayApp:
+    def __init__(self, settings: Settings | None = None):
+        self.settings = settings or Settings()
+        language = system_language(self.settings.language)
+        self.say = lambda text: translate(text, language)
+        self.url = f"http://localhost:{self.settings.port}"
+        self.logs = _default_local_dir() / "logs"
+        self.process: subprocess.Popen | None = None
+        self.quitting = False
+        self.lock = threading.Lock()
+        self.icon = None
+        self.group: ProcessGroup | None = None
+
+    # ------------------------------------------------------------------ panel süreci
+
+    def start_panel(self) -> None:
+        with self.lock:
+            if self.quitting or (self.process and self.process.poll() is None):
+                return
+            self.logs.mkdir(parents=True, exist_ok=True)
+            python = Path(sys.executable).with_name("python.exe")  # pythonw değil: görünmez konsol için
+            if not python.is_file():
+                python = Path(sys.executable)
+            log = open(self.logs / "panel.log", "w", encoding="utf-8")  # her açılışta baştan
+            windows = os.name == "nt"
+            self.process = subprocess.Popen(
+                [str(python), "-m", "app.main"], cwd=PROJECT_DIR, stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"},
+                creationflags=(CREATE_NO_WINDOW | CREATE_SUSPENDED) if windows else 0,
+            )
+            log.close()  # alt süreç kendi kopyasını kullanır
+            if windows:
+                self.group = self.group or ProcessGroup()
+                self.group.add_suspended(self.process)
+            process = self.process
+        threading.Thread(target=self._watch, args=(process,), daemon=True).start()
+
+    def stop_panel(self) -> None:
+        with self.lock:
+            process, self.process = self.process, None
+        if self.group:  # venv'in python.exe'si gerçek python'u, o da go2rtc'yi açar: hepsi birlikte kapansın
+            self.group.kill_all()
+        if not process or process.poll() is not None:
+            return
+        if not self.group:
+            process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+
+    def _watch(self, process: subprocess.Popen) -> None:
+        process.wait()
+        with self.lock:
+            unexpected = not self.quitting and self.process is process
+        if not unexpected:
+            return
+        if self.group:
+            self.group.kill_all()  # sahipsiz kalan go2rtc portları tutmasın
+        self._title(self.say("Kamera Paneli: durdu, yeniden başlatılıyor…"))
+        self._notify(self.say("Panel beklenmedik şekilde kapandı; yeniden başlatılıyor. Ayrıntılar log dosyasında."))
+        threading.Timer(RESTART_DELAY, self._restart_after_crash, args=(process,)).start()
+
+    def _restart_after_crash(self, crashed: subprocess.Popen) -> None:
+        with self.lock:
+            if self.quitting or self.process is not crashed:
+                return
+            self.process = None
+        self.start_panel()
+        self._wait_and_mark_ready(open_browser=False)
+
+    def _wait_and_mark_ready(self, open_browser: bool) -> None:
+        for _ in range(60):
+            if self.quitting:
+                return
+            if panel_answers(self.settings.port):
+                self._title(self.say("Kamera Paneli: çalışıyor") + f" ({self.url})")
+                if open_browser:
+                    webbrowser.open(self.url)
+                return
+            with self.lock:
+                if self.process is None or self.process.poll() is not None:
+                    return  # açılamadı; _watch bildirir
+            threading.Event().wait(1)
+
+    # ------------------------------------------------------------------ simge
+
+    def _title(self, text: str) -> None:
+        if self.icon:
+            self.icon.title = text[:127]  # Windows sınırı
+
+    def _notify(self, text: str) -> None:
+        try:
+            if self.icon:
+                self.icon.notify(text, self.say("Kamera Paneli"))
+        except Exception:
+            pass  # bildirim desteklenmiyorsa sorun değil
+
+    def open_panel(self, *_):
+        webbrowser.open(self.url)
+
+    def open_logs(self, *_):
+        self.logs.mkdir(parents=True, exist_ok=True)
+        os.startfile(self.logs) if os.name == "nt" else webbrowser.open(self.logs.as_uri())
+
+    def restart(self, *_):
+        def work():  # menü donmasın diye ayrı iş parçacığında
+            self._title(self.say("Kamera Paneli: yeniden başlatılıyor…"))
+            self.stop_panel()
+            self.start_panel()
+            self._wait_and_mark_ready(open_browser=False)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def quit(self, *_):
+        self.quitting = True
+        self.stop_panel()
+        if self.icon:
+            self.icon.stop()
+
+    def run(self) -> None:
+        import pystray
+
+        menu = pystray.Menu(
+            pystray.MenuItem(self.say("Paneli aç"), self.open_panel, default=True),  # simgeye tıklayınca
+            pystray.MenuItem(self.say("Yeniden başlat"), self.restart),
+            pystray.MenuItem(self.say("Log dosyaları"), self.open_logs),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(self.say("Paneli kapat"), self.quit),
+        )
+        self.icon = pystray.Icon("kamera-paneli", icon_image(), self.say("Kamera Paneli: açılıyor…"), menu)
+
+        def setup(icon):
+            icon.visible = True
+            self.start_panel()
+            self._wait_and_mark_ready(open_browser=True)
+
+        try:
+            self.icon.run(setup=setup)
+        finally:
+            self.quitting = True
+            self.stop_panel()  # simge bir hatayla kapanırsa panel arkada sahipsiz kalmasın
+
+
+def main() -> int:
+    settings = Settings()
+    if panel_answers(settings.port):
+        # Zaten çalışıyor (ör. otomatik başlatılmış): ikinci kopya açma, paneli göster.
+        webbrowser.open(f"http://localhost:{settings.port}")
+        return 0
+    TrayApp(settings).run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

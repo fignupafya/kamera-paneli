@@ -188,6 +188,18 @@ EN: dict[str, str] = {
 
     # ------------------------------------------------------------ komut satırı ve açılış
     "Kamera Paneli: http://{host}:{port}": "Camera Panel: http://{host}:{port}",
+    # bildirim alanı simgesi
+    "Kamera Paneli": "Camera Panel",
+    "Kamera Paneli: açılıyor…": "Camera Panel: starting…",
+    "Kamera Paneli: çalışıyor": "Camera Panel: running",
+    "Kamera Paneli: yeniden başlatılıyor…": "Camera Panel: restarting…",
+    "Kamera Paneli: durdu, yeniden başlatılıyor…": "Camera Panel: stopped, restarting…",
+    "Panel beklenmedik şekilde kapandı; yeniden başlatılıyor. Ayrıntılar log dosyasında.":
+        "The panel stopped unexpectedly and is restarting. See the log file for details.",
+    "Paneli aç": "Open panel",
+    "Yeniden başlat": "Restart",
+    "Log dosyaları": "Log files",
+    "Paneli kapat": "Quit panel",
     "UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. sifre-belirle.bat ile şifre koyun.":
         "WARNING: The panel is open to other devices on the network but has no password. Set one with sifre-belirle.bat.",
     "Panel için yeni şifre belirleyin (en az 8 karakter). Yazarken ekranda görünmez.":

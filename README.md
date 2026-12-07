@@ -45,7 +45,9 @@ cd kamera-paneli
 | [go2rtc](https://github.com/AlexxIT/go2rtc) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera görüntüsünü tarayıcıya taşır |
 | [ffmpeg](https://github.com/BtbN/FFmpeg-Builds) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera kayıtlarını oynatılabilir videoya çevirir |
 
-Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez. Kapatmak için açılan pencereyi kapatın.
+Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez.
+
+Panel **arka planda** çalışır: pencere açık kalmaz, saatin yanında bir kamera simgesi belirir. Simgeye tıklayınca panel açılır; sağ tıklayınca **Yeniden başlat**, **Log dosyaları** ve **Paneli kapat** seçenekleri gelir. Panel beklenmedik şekilde kapanırsa simge bunu bildirir ve paneli yeniden açar. (Paneli eskisi gibi bir pencerede çalıştırmak için: `baslat.bat -Console`.)
 
 **Telefondan açmak:** önce bir panel şifresi belirleyin (aşağıda), sonra `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
 
@@ -53,11 +55,11 @@ Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir
 
 Ev sunucusu gibi sürekli açık bir bilgisayar için. Panel, bilgisayar açılınca **pencere ve tarayıcı açmadan**, kimse oturum açmasa da arka planda başlar.
 
-1. Paneli bir kez `baslat.bat` ile açıp kapatın (gerekenler kurulsun).
+1. Paneli bir kez `baslat.bat` ile açın (gerekenler kurulsun).
 2. Diğer cihazlardan açılacaksa: panel şifresi belirleyin ve `.env` içinde `HOST=0.0.0.0` yapın.
 3. **`otomatik-baslat.bat`**'ı çalıştırıp yönetici iznini onaylayın.
 
-Windows Görev Zamanlayıcı'ya bir görev eklenir: açılıştan 30 sn sonra (ağ hazır olsun diye) paneli başlatır, kapanırsa dakikada bir yeniden açar. Şifreniz saklanmaz. Panel ağa açıksa Windows Güvenlik Duvarı'nda yalnızca **özel** ağlar için gereken portlar açılır. Panel hemen başlar; yeniden başlatmak gerekmez.
+Bu modda simge yoktur (oturum açılmadan çalıştığı için); panel yine de `baslat.bat` ile ya da doğrudan adresinden açılır. Windows Görev Zamanlayıcı'ya bir görev eklenir: açılıştan 30 sn sonra (ağ hazır olsun diye) paneli başlatır, kapanırsa dakikada bir yeniden açar. Şifreniz saklanmaz. Panel ağa açıksa Windows Güvenlik Duvarı'nda yalnızca **özel** ağlar için gereken portlar açılır. Panel hemen başlar; yeniden başlatmak gerekmez.
 
 - Durum: `otomatik-baslat.bat --durum` · Kapatmak: `otomatik-baslat.bat --kapat`
 - Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`

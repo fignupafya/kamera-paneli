@@ -2,11 +2,13 @@
 #   - Python virtual environment in %LOCALAPPDATA%\kamera-paneli\venv (outside Google Drive)
 #   - Python packages from requirements.txt (reinstalled when the file changes)
 #   - go2rtc and ffmpeg (scripts\install-tools.ps1)
-# Then opens the panel in the browser. Close this window to stop the panel.
+# Then starts the panel in the background with an icon in the notification area (next to the clock) and
+# opens it in the browser. Right-click the icon to open, restart or quit the panel.
+#   -Console    : old behaviour, panel runs in this window (close the window to stop it)
 #   -Background : no browser, output goes to %LOCALAPPDATA%\kamera-paneli\logs (used by otomatik-baslat.bat)
 # (Messages are ASCII on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.)
 
-param([switch]$Background, [string]$LocalAppData)
+param([switch]$Background, [switch]$Console, [string]$LocalAppData)
 
 $ErrorActionPreference = 'Stop'
 # Task Scheduler may start us without the user's environment: autostart passes the folder explicitly.
@@ -55,10 +57,18 @@ if ($Background) {
     exit $panel.ExitCode  # non-zero: Task Scheduler restarts the panel
 }
 
+if (-not $Console) {
+    # Tray icon (pythonw: no window). It opens the browser itself, or just the browser if the panel already runs.
+    $pythonw = Join-Path $venv 'Scripts\pythonw.exe'
+    Start-Process $pythonw -ArgumentList '-m', 'app.tray' -WorkingDirectory $projectDir
+    Write-Host "Camera panel is starting in the background: look for the camera icon next to the clock."
+    exit 0
+}
+
 # Open the browser as soon as the panel answers.
 Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', @"
 for (`$i = 0; `$i -lt 60; `$i++) {
-    try { Invoke-WebRequest '$url/api/status' -UseBasicParsing -TimeoutSec 1 | Out-Null; Start-Process '$url'; break }
+    try { Invoke-WebRequest '$url/api/auth/status' -UseBasicParsing -TimeoutSec 1 | Out-Null; Start-Process '$url'; break }
     catch { Start-Sleep -Seconds 1 }
 }
 "@

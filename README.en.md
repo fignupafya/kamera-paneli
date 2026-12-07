@@ -45,7 +45,9 @@ On first start `baslat.bat` installs what it needs (takes a few minutes) and ope
 | [go2rtc](https://github.com/AlexxIT/go2rtc) | `%LOCALAPPDATA%\kamera-paneli\bin` | Carries camera video to the browser |
 | [ffmpeg](https://github.com/BtbN/FFmpeg-Builds) | `%LOCALAPPDATA%\kamera-paneli\bin` | Turns camera recordings into playable video |
 
-The programs are installed outside the project folder, so large files are not synced even if the folder lives in Dropbox/Drive. Close the window that opens to stop the panel.
+The programs are installed outside the project folder, so large files are not synced even if the folder lives in Dropbox/Drive.
+
+The panel runs **in the background**: no window stays open and a camera icon appears next to the clock. Click the icon to open the panel; right-click for **Restart**, **Log files** and **Quit panel**. If the panel stops unexpectedly, the icon tells you and starts it again. (To run the panel in a window as before: `baslat.bat -Console`.)
 
 **Opening from a phone:** first set a panel password (below), then copy `.env.example` to `.env`, set `HOST=0.0.0.0` and open `http://<computer's-IP>:8080` on the phone.
 
@@ -55,11 +57,11 @@ The programs are installed outside the project folder, so large files are not sy
 
 For an always-on computer such as a home server. The panel starts in the background when the computer boots, **without a window or browser**, even if nobody signs in.
 
-1. Start the panel once with `baslat.bat` and close it (so everything gets installed).
+1. Start the panel once with `baslat.bat` (so everything gets installed).
 2. To open it from other devices: set a panel password and set `HOST=0.0.0.0` in `.env`.
 3. Run **`otomatik-baslat.bat`** and accept the administrator prompt.
 
-A Windows Task Scheduler task is added: it starts the panel 30 s after boot (so the network is up) and restarts it every minute if it stops. Your password is not stored. If the panel is open to the network, the needed ports are allowed in Windows Firewall for **private** networks only. The panel starts right away; no reboot needed.
+There is no tray icon in this mode (it runs before anyone signs in); open the panel with `baslat.bat` or its address as usual. A Windows Task Scheduler task is added: it starts the panel 30 s after boot (so the network is up) and restarts it every minute if it stops. Your password is not stored. If the panel is open to the network, the needed ports are allowed in Windows Firewall for **private** networks only. The panel starts right away; no reboot needed.
 
 - Status: `otomatik-baslat.bat --status` · Turn off: `otomatik-baslat.bat --off`
 - Logs: `%LOCALAPPDATA%\kamera-paneli\logs`

@@ -1,6 +1,7 @@
 """Tapo entegrasyonu: gerçek kamera yerine pytapo'nun Tapo sınıfını taklit eden sahte nesne."""
 
 import asyncio
+import os
 from datetime import date
 
 import pytest
@@ -254,6 +255,7 @@ def test_recording_cache_downloads_once_and_cleans_up(tmp_path):
     second = asyncio.run(cache.get("bahce", rec, source))
     assert first == second and first.read_bytes() == b"ham+temiz" and len(source.fetched) == 1
     assert not list(tmp_path.glob("*/*.raw.mp4"))  # ham indirme silinir
+    os.utime(first, (first.stat().st_atime, first.stat().st_mtime - 60))  # aynı anda yazılan dosyalar eşit sayılmasın
     asyncio.run(cache.get("bahce", Recording(3, 4), source))
     assert not first.exists()  # en fazla `keep` dosya tutulur
 

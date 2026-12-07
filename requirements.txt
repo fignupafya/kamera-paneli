@@ -3,3 +3,5 @@ uvicorn>=0.29
 websockets>=13  # canlı görüntünün panel üzerinden aktarılması
 python-dotenv>=1.0
 pytapo>=3.3  # Tapo kameraların kendi API'si (ayarlar, döndürme, SD kart kayıtları)
+pystray>=0.19  # bildirim alanı simgesi (baslat.bat paneli pencere açmadan çalıştırır)
+Pillow>=10  # simgenin çizimi

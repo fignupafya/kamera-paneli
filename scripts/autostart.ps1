@@ -35,6 +35,9 @@ function Stop-Panel {
     # together with its process tree (the venv launcher runs the real python, which runs go2rtc).
     $bin = Join-Path $localDir 'bin'
     $processes = Get-CimInstance Win32_Process
+    # The tray icon (baslat.bat) would restart its panel: close it first (its panel closes with it).
+    $processes | Where-Object { $_.CommandLine -like '*-m app.tray*' -and $_.ExecutablePath -like "$localDir\*" } |
+        ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F 2>&1 | Out-Null }
     $processes | Where-Object { $_.CommandLine -like '*-m app.main*' -and $_.ExecutablePath -like "$localDir\*" } |
         ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F 2>&1 | Out-Null }
     $processes | Where-Object { $_.Name -eq 'go2rtc.exe' -and $_.ExecutablePath -like "$bin\*" } |
