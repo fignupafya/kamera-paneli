@@ -49,6 +49,20 @@ Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir
 
 **Telefondan açmak:** önce bir panel şifresi belirleyin (aşağıda), sonra `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
 
+### Bilgisayar açılınca otomatik başlatma (isteğe bağlı)
+
+Ev sunucusu gibi sürekli açık bir bilgisayar için. Panel, bilgisayar açılınca **pencere ve tarayıcı açmadan**, kimse oturum açmasa da arka planda başlar.
+
+1. Paneli bir kez `baslat.bat` ile açıp kapatın (gerekenler kurulsun).
+2. Diğer cihazlardan açılacaksa: panel şifresi belirleyin ve `.env` içinde `HOST=0.0.0.0` yapın.
+3. **`otomatik-baslat.bat`**'ı çalıştırıp yönetici iznini onaylayın.
+
+Windows Görev Zamanlayıcı'ya bir görev eklenir: açılıştan 30 sn sonra (ağ hazır olsun diye) paneli başlatır, kapanırsa dakikada bir yeniden açar. Şifreniz saklanmaz. Panel ağa açıksa Windows Güvenlik Duvarı'nda yalnızca **özel** ağlar için gereken portlar açılır. Panel hemen başlar; yeniden başlatmak gerekmez.
+
+- Durum: `otomatik-baslat.bat --durum` · Kapatmak: `otomatik-baslat.bat --kapat`
+- Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`
+- Proje klasörünü Google Drive'ın sanal sürücüsü (G:) gibi oturum açılınca bağlanan bir yere değil, `C:\kamera-paneli` gibi normal bir klasöre koyun.
+
 ### Panel şifresi (isteğe bağlı)
 
 **`sifre-belirle.bat`** ile bir şifre belirleyin. Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Paneli yeniden başlatınca:

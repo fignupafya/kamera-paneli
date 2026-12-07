@@ -51,6 +51,20 @@ The programs are installed outside the project folder, so large files are not sy
 
 **Console language:** the startup window and `sifre-belirle.bat` follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `.env` to choose it yourself.
 
+### Start automatically at boot (optional)
+
+For an always-on computer such as a home server. The panel starts in the background when the computer boots, **without a window or browser**, even if nobody signs in.
+
+1. Start the panel once with `baslat.bat` and close it (so everything gets installed).
+2. To open it from other devices: set a panel password and set `HOST=0.0.0.0` in `.env`.
+3. Run **`otomatik-baslat.bat`** and accept the administrator prompt.
+
+A Windows Task Scheduler task is added: it starts the panel 30 s after boot (so the network is up) and restarts it every minute if it stops. Your password is not stored. If the panel is open to the network, the needed ports are allowed in Windows Firewall for **private** networks only. The panel starts right away; no reboot needed.
+
+- Status: `otomatik-baslat.bat --status` · Turn off: `otomatik-baslat.bat --off`
+- Logs: `%LOCALAPPDATA%\kamera-paneli\logs`
+- Keep the project in a normal folder such as `C:\kamera-paneli`, not in a place that is only mounted after sign-in (like Google Drive's virtual G: drive).
+
 ### Panel password (optional)
 
 Set a password with **`sifre-belirle.bat`**. It is not written to `.env` as plain text but as a PBKDF2 hash. After restarting the panel:

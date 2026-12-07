@@ -3,9 +3,14 @@
 #   - Python packages from requirements.txt (reinstalled when the file changes)
 #   - go2rtc and ffmpeg (scripts\install-tools.ps1)
 # Then opens the panel in the browser. Close this window to stop the panel.
+#   -Background : no browser, output goes to %LOCALAPPDATA%\kamera-paneli\logs (used by otomatik-baslat.bat)
 # (Messages are ASCII on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.)
 
+param([switch]$Background, [string]$LocalAppData)
+
 $ErrorActionPreference = 'Stop'
+# Task Scheduler may start us without the user's environment: autostart passes the folder explicitly.
+if ($LocalAppData) { $env:LOCALAPPDATA = $LocalAppData }
 $projectDir = Split-Path -Parent $PSScriptRoot
 $localDir = Join-Path $env:LOCALAPPDATA 'kamera-paneli'
 $venv = Join-Path $localDir 'venv'
@@ -36,6 +41,19 @@ if (Test-Path $envFile) {
     if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }
 }
 $url = "http://localhost:$port"
+
+if ($Background) {
+    # Started by Task Scheduler at boot: no window, no browser. Each start overwrites the previous log.
+    $logs = Join-Path $localDir 'logs'
+    New-Item -ItemType Directory -Force $logs | Out-Null
+    $env:PYTHONIOENCODING = 'utf-8'
+    $env:PYTHONUNBUFFERED = '1'
+    Set-Location $projectDir
+    $panel = Start-Process $python -ArgumentList '-m', 'app.main' -WorkingDirectory $projectDir -NoNewWindow -PassThru `
+        -RedirectStandardOutput (Join-Path $logs 'panel.log') -RedirectStandardError (Join-Path $logs 'panel-errors.log')
+    $panel.WaitForExit()
+    exit $panel.ExitCode  # non-zero: Task Scheduler restarts the panel
+}
 
 # Open the browser as soon as the panel answers.
 Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', @"
