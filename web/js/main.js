@@ -35,6 +35,12 @@ function rerender() {
 }
 
 fillIcons();
+const auth = await api.authStatus();
+document.getElementById("logout").hidden = !auth.enabled;
+document.getElementById("logout").addEventListener("click", async () => {
+  await api.logout().catch(() => {});
+  location.href = "/login.html";
+});
 setupEditor(await api.kinds(), afterEdit);
 document.querySelectorAll("#add-camera, [data-add-camera]").forEach((b) => b.addEventListener("click", () => openEditor()));
 window.addEventListener("hashchange", route);

@@ -44,7 +44,19 @@ cd kamera-paneli
 
 Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez. Kapatmak için açılan pencereyi kapatın.
 
-**Telefondan açmak:** `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
+**Telefondan açmak:** önce bir panel şifresi belirleyin (aşağıda), sonra `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
+
+### Panel şifresi (isteğe bağlı)
+
+**`sifre-belirle.bat`** ile bir şifre belirleyin. Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Paneli yeniden başlatınca:
+
+- Panel açılınca giriş ekranı gelir. Giriş yapılmadan sunucu hiçbir isteğe yanıt vermez: API `401` döner, sayfalar giriş ekranına yönlenir, canlı görüntü bağlantısı kurulmaz.
+- "Beni hatırla" işaretlenirse oturum 30 gün sürer; işaretlenmezse tarayıcı kapanınca biter.
+- Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
+- Şifre değişince açık bütün oturumlar kapanır.
+- Kaldırmak için: `sifre-belirle.bat --kapat`.
+
+Panel ağa açıksa (`HOST=0.0.0.0`) şifre koymanız önerilir; açılışta şifre yoksa uyarı verilir.
 
 ## Kamera ekleme
 
@@ -71,6 +83,8 @@ Sağ üstte **Kamera ekle**. **Bağlantıyı dene** bilgileri kaydetmeden dener 
 ## Güvenlik ve gizlilik
 
 - Kamera bilgileri ve şifreler yalnızca bu bilgisayarda, `data/` klasöründe tutulur ve git'e eklenmez. Şifreler tarayıcıya hiç gönderilmez.
+- İsteğe bağlı **panel şifresi** (bkz. yukarıda): giriş yapılmadan hiçbir uç yanıt vermez.
+- Görüntü sunucusu (go2rtc) yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panelin kendi (şifreli) adresinden alır. Böylece kamera adresleri ve şifreleri ağdan okunamaz, yalnızca panelde kayıtlı yayınlar açılabilir.
 - **Kilitlenme koruması:** Tapo kameralar hatalı girişte kendini kilitler. Panel yanlış şifreyi kaydetmez, reddedilen şifreyi tekrar denemez, kameranın bildirdiği kilit süresi boyunca bağlanmaz ve şifre sonradan geçersiz olursa o kameranın yayınını durdurur.
 - Panel varsayılan olarak yalnızca bu bilgisayardan açılır. İnternete açmayın; dışarıdan erişim için Tailscale gibi bir VPN kullanın.
 
@@ -92,7 +106,9 @@ tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬�
 | `app/capabilities.py` | Yayın dışı yeteneklerin ortak arayüzleri: `ControlPanel` (ayarlar, komutlar, PTZ), `RecordingSource` (kameranın kayıtları). |
 | `app/integrations/` | Markaların kendi API'leri. pytapo'yu ve ONVIF'i yalnızca buradaki dosyalar tanır. |
 | `app/service.py`, `app/views.py` | İş kuralları: kameralar, şifrelerin korunması, yayınların eşitlenmesi, görünümler. |
-| `app/streaming.py`, `app/media.py`, `app/recording_cache.py` | go2rtc süreci, kayıtların tarayıcıya uygun hale getirilmesi ve önbelleği. |
+| `app/streaming.py`, `app/live_proxy.py` | go2rtc süreci (yalnızca bu bilgisayara açık) ve canlı görüntünün panel üzerinden aktarılması. |
+| `app/auth.py`, `app/auth_web.py` | İsteğe bağlı panel şifresi: özet, imzalı oturum çerezi, deneme sınırı, koruma katmanı. |
+| `app/media.py`, `app/recording_cache.py` | Kayıtların tarayıcıya uygun hale getirilmesi ve önbelleği. |
 | `web/js/` | Arayüz modülleri; kontrol paneli sunucunun bildirdiği listeden çizilir, arayüz markayı bilmez. |
 
 **Yeni marka:** `app/integrations/` altına API istemcisi, `app/adapters/` altına `CameraAdapter`'dan türeyen bir sınıf yazın ve `app/adapters/__init__.py` listesine ekleyin. Form ve kontrol paneli kendiliğinden oluşur.

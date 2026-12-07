@@ -6,6 +6,10 @@ async function request(method, path, body) {
     headers: body !== undefined ? { "Content-Type": "application/json" } : {},
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401 && !path.startsWith("/auth/")) {
+    location.href = "/login.html"; // oturum bitti ya da şifre değişti
+    throw new Error("Giriş yapmanız gerekiyor.");
+  }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     const detail = typeof data.detail === "string" ? data.detail : `İstek başarısız (${res.status})`;
@@ -17,6 +21,10 @@ async function request(method, path, body) {
 const cam = (id) => `/cameras/${encodeURIComponent(id)}`;
 
 export const api = {
+  authStatus: () => request("GET", "/auth/status"),
+  login: (password, remember) => request("POST", "/auth/login", { password, remember }),
+  logout: () => request("POST", "/auth/logout"),
+
   status: () => request("GET", "/status"),
   kinds: () => request("GET", "/kinds"),
   checkDraft: (draft) => request("POST", "/check", draft),

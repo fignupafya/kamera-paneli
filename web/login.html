@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giriş · Kameralar</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+  <main class="login">
+    <form id="login-form" class="login-card">
+      <div class="login-head">
+        <span class="login-mark" data-icon="lock"></span>
+        <h1>Kameralar</h1>
+        <p class="muted">Devam etmek için panel şifresini girin.</p>
+      </div>
+      <label class="field">Şifre
+        <input id="password" type="password" autocomplete="current-password" required autofocus>
+      </label>
+      <label class="remember"><input id="remember" type="checkbox"> Bu cihazda beni hatırla (30 gün)</label>
+      <p id="login-message" class="message fail" hidden></p>
+      <button class="btn primary login-submit" type="submit">Giriş yap</button>
+    </form>
+  </main>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

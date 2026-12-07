@@ -1,4 +1,5 @@
 fastapi>=0.110
 uvicorn>=0.29
+websockets>=13  # canlı görüntünün panel üzerinden aktarılması
 python-dotenv>=1.0
-pytapo>=3.3  # Tapo kameraların kendi API'si (cihaz bilgisi; ileride SD kart kayıtları)
+pytapo>=3.3  # Tapo kameraların kendi API'si (ayarlar, döndürme, SD kart kayıtları)

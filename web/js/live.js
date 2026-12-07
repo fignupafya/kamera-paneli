@@ -4,14 +4,14 @@
 // hata mesajları bizim elimizde olur. Kamera bilgileri reddederse (401) bileşen kendiliğinden
 // 15 saniyede bir yeniden bağlanmaya çalışır; bu kilitlenmeye yol açabileceği için o durumda durdurulur.
 
-import { state } from "./state.js";
 import { el } from "./ui.js";
 
 let loading = null;
 
 /** go2rtc'den oynatıcı kodunu yükler (bir kez). Sunucu çalışmıyorsa false döner. */
 export function loadPlayer() {
-  loading ??= import(`${location.protocol}//${location.hostname}:${state.go2rtcPort}/video-rtc.js`)
+  // go2rtc dışarıya kapalı: oynatıcı kodu ve görüntü panelin kendi adresinden (ve şifresiyle) gelir.
+  loading ??= import("/api/live/video-rtc.js")
     .then(({ VideoRTC }) => {
       customElements.define("live-video", class extends VideoRTC {
         oninit() {
@@ -75,6 +75,6 @@ export function createLive(streamName, { controls = false, talk = false } = {}) 
     player.media = "video,audio,microphone"; // tarayıcı mikrofon izni ister; ses WebRTC ile kameraya gider
     player.dataset.unmuted = "1";
   }
-  player.src = `${location.protocol}//${location.hostname}:${state.go2rtcPort}/api/ws?src=${encodeURIComponent(streamName)}`;
+  player.src = `/api/live/ws?src=${encodeURIComponent(streamName)}`; // oynatıcı ws://<panel>/... yapar
   return player;
 }
