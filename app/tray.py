@@ -95,12 +95,20 @@ def panel_answers(port: int, timeout: float = 1.0) -> bool:
         return False
 
 
+def current_port(settings: Settings) -> int:
+    """Port Ayarlar ekranından değişmiş olabilir: her seferinde .env'den okunur."""
+    from dotenv import dotenv_values
+
+    value = dotenv_values(settings.env_file).get("PORT") if settings.env_file.is_file() else None
+    return int(value) if value and value.strip().isdigit() else settings.port
+
+
 class TrayApp:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
         language = system_language(self.settings.language)
         self.say = lambda text: translate(text, language)
-        self.url = f"http://localhost:{self.settings.port}"
+        self.open_browser_on_start = True
         self.logs = _default_local_dir() / "logs"
         self.process: subprocess.Popen | None = None
         self.quitting = False
@@ -170,7 +178,7 @@ class TrayApp:
         for _ in range(60):
             if self.quitting:
                 return
-            if panel_answers(self.settings.port):
+            if panel_answers(self.port):
                 self._title(self.say("Kamera Paneli: çalışıyor") + f" ({self.url})")
                 if open_browser:
                     webbrowser.open(self.url)
@@ -192,6 +200,14 @@ class TrayApp:
                 self.icon.notify(text, self.say("Kamera Paneli"))
         except Exception:
             pass  # bildirim desteklenmiyorsa sorun değil
+
+    @property
+    def port(self) -> int:
+        return current_port(self.settings)
+
+    @property
+    def url(self) -> str:
+        return f"http://localhost:{self.port}"
 
     def open_panel(self, *_):
         webbrowser.open(self.url)
@@ -230,7 +246,7 @@ class TrayApp:
         def setup(icon):
             icon.visible = True
             self.start_panel()
-            self._wait_and_mark_ready(open_browser=True)
+            self._wait_and_mark_ready(open_browser=self.open_browser_on_start)
 
         try:
             self.icon.run(setup=setup)
@@ -239,15 +255,20 @@ class TrayApp:
             self.stop_panel()  # simge bir hatayla kapanırsa panel arkada sahipsiz kalmasın
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
     settings = Settings()
-    if panel_answers(settings.port):
-        # Zaten çalışıyor (ör. otomatik başlatılmış): ikinci kopya açma, paneli göster.
-        webbrowser.open(f"http://localhost:{settings.port}")
+    at_login = "--autostart" in argv  # Başlangıç klasöründen: tarayıcı açılmasın
+    port = current_port(settings)
+    if panel_answers(port):
+        # Zaten çalışıyor (ör. açılışta görevle başlamış): ikinci kopya açma; elle açıldıysa paneli göster.
+        if not at_login:
+            webbrowser.open(f"http://localhost:{port}")
         return 0
-    TrayApp(settings).run()
+    app = TrayApp(settings)
+    app.open_browser_on_start = not at_login
+    app.run()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

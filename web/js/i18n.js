@@ -9,6 +9,12 @@ export const LANGUAGES = { tr: "Türkçe", en: "English" };
 const DICTIONARIES = { en: EN };
 
 function detect() {
+  // Ayarlar'da port değişince dil seçimi yeni adrese ?lang= ile taşınır
+  const fromUrl = new URLSearchParams(location.search).get("lang");
+  if (fromUrl in LANGUAGES) {
+    localStorage.setItem(STORAGE_KEY, fromUrl);
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved in LANGUAGES) return saved;
   return (navigator.language || "").toLowerCase().startsWith("tr") ? "tr" : "en";

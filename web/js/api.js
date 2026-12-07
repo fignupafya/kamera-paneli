@@ -30,6 +30,12 @@ export const api = {
   login: (password, remember) => request("POST", "/auth/login", { password, remember }),
   logout: () => request("POST", "/auth/logout"),
 
+  settings: () => request("GET", "/settings"),
+  setPassword: (current, password) => request("POST", "/settings/password", { current, new: password }),
+  removePassword: (current) => request("POST", "/settings/password/off", { current }),
+  setNetwork: (network) => request("PUT", "/settings/network", network),
+  setAutostart: (mode) => request("PUT", "/settings/autostart", { mode }),
+
   status: () => request("GET", "/status"),
   kinds: () => request("GET", "/kinds"),
   checkDraft: (draft) => request("POST", "/check", draft),

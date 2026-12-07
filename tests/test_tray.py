@@ -13,14 +13,16 @@ def test_icon_is_drawn_at_any_size():
         assert image.size == (size, size) and image.mode == "RGBA"
 
 
-def test_tray_texts_follow_language_and_port(monkeypatch):
+def test_tray_texts_follow_language_and_port(monkeypatch, tmp_path):
     from app.config import Settings
 
     monkeypatch.setenv("PANEL_LANG", "en")
     monkeypatch.setenv("PORT", "8123")
-    app = TrayApp(Settings())
+    app = TrayApp(Settings(env_file=tmp_path / ".env"))
     assert app.url == "http://localhost:8123"
     assert app.say("Paneli aç") == "Open panel" and app.say("Paneli kapat") == "Quit panel"
+    (tmp_path / ".env").write_text("PORT='8124'\n")  # Ayarlar'dan değişen port hemen kullanılır
+    assert app.url == "http://localhost:8124"
 
 
 def test_panel_answers_is_false_when_nothing_listens():

@@ -14,6 +14,7 @@
       <button id="add-camera" class="btn">
         <span data-icon="plus"></span> Kamera ekle
       </button>
+      <button id="open-settings" class="icon-btn" title="Ayarlar" aria-label="Ayarlar"><span data-icon="settings"></span></button>
       <button id="logout" class="btn ghost" title="Oturumu kapat" hidden><span data-icon="logout"></span> Çıkış</button>
     </div>
   </header>
@@ -129,6 +130,17 @@
         <button type="button" id="test-connection" class="btn">Bağlantıyı dene</button>
         <button type="submit" class="btn primary">Kaydet</button>
       </footer>
+    </form>
+  </dialog>
+
+  <!-- Ayarlar: şifre, ağ, otomatik başlatma -->
+  <dialog id="settings" class="sheet">
+    <form method="dialog" autocomplete="off">
+      <header class="sheet-head">
+        <h2>Ayarlar</h2>
+        <button type="button" class="icon-btn" data-close title="Kapat"><span data-icon="close"></span></button>
+      </header>
+      <div class="sheet-body" id="settings-body"></div>
     </form>
   </dialog>
 

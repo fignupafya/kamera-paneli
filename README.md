@@ -49,35 +49,38 @@ Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir
 
 Panel **arka planda** çalışır: pencere açık kalmaz, saatin yanında bir kamera simgesi belirir. Simgeye tıklayınca panel açılır; sağ tıklayınca **Yeniden başlat**, **Log dosyaları** ve **Paneli kapat** seçenekleri gelir. Panel beklenmedik şekilde kapanırsa simge bunu bildirir ve paneli yeniden açar. (Paneli eskisi gibi bir pencerede çalıştırmak için: `baslat.bat -Console`.)
 
-**Telefondan açmak:** önce bir panel şifresi belirleyin (aşağıda), sonra `.env.example` dosyasını `.env` olarak kopyalayın, `HOST=0.0.0.0` yapın ve telefonda `http://<bilgisayarın-IP'si>:8080` adresini açın.
+### Ayarlar
 
-### Bilgisayar açılınca otomatik başlatma (isteğe bağlı)
+Şifre, telefondan erişim, port ve otomatik başlatma panelin içinden ayarlanır: üst çubuktaki **ayar simgesine** (kaydırıcılar) tıklayın. Değişiklikler hemen uygulanır; bat dosyası çalıştırmak ya da `.env` düzenlemek gerekmez.
 
-Ev sunucusu gibi sürekli açık bir bilgisayar için. Panel, bilgisayar açılınca **pencere ve tarayıcı açmadan**, kimse oturum açmasa da arka planda başlar.
+- **Panel şifresi:** şifre koyun, değiştirin ya da kaldırın (en az 8 karakter). Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Şifreyi değiştirmek için mevcut şifre sorulur.
+- **Ağ:** "Telefondan ve diğer cihazlardan erişim" açılınca panel ev ağına açılır ve bilgisayarın adresi (ör. `http://192.168.1.20:8080`) gösterilir. Bu seçenek için şifre gerekir. Port da buradan değişir; panel kendini yeni portta yeniden başlatır ve sayfa oraya taşınır.
+- **Otomatik başlatma:**
+  - *Kapalı:* paneli siz açarsınız (`baslat.bat`).
+  - *Oturum açınca:* Windows'a girince saat yanındaki simgeyle arka planda başlar. Yönetici izni gerekmez.
+  - *Bilgisayar açılınca:* kimse oturum açmasa da arka planda başlar (ev sunucusu için). Bu modda simge yoktur.
 
-1. Paneli bir kez `baslat.bat` ile açın (gerekenler kurulsun).
-2. Diğer cihazlardan açılacaksa: panel şifresi belirleyin ve `.env` içinde `HOST=0.0.0.0` yapın.
-3. **`otomatik-baslat.bat`**'ı çalıştırıp yönetici iznini onaylayın.
+**Yönetici izni yalnızca gerektiği an istenir.** Panel normal kullanıcı yetkisiyle çalışır. Windows yalnızca iki işte onay ister: "bilgisayar açılınca" görevini ilk kez kurarken ve ağ erişimi için Güvenlik Duvarı'nda port açarken. Onay yalnızca o tek işlem için kullanılır, işlem bitince yetki bırakılır. Kural zaten varsa hiç sorulmaz. Güvenlik Duvarı kuralları yalnızca **özel** ağlar içindir.
 
-Bu modda simge yoktur (oturum açılmadan çalıştığı için); panel yine de `baslat.bat` ile ya da doğrudan adresinden açılır. Windows Görev Zamanlayıcı'ya bir görev eklenir: açılıştan 30 sn sonra (ağ hazır olsun diye) paneli başlatır, kapanırsa dakikada bir yeniden açar. Şifreniz saklanmaz. Panel ağa açıksa Windows Güvenlik Duvarı'nda yalnızca **özel** ağlar için gereken portlar açılır. Panel hemen başlar; yeniden başlatmak gerekmez.
+Ayarları yalnızca o bilgisayardan ya da şifreyle giriş yapmış biri değiştirebilir; şifre yokken başka cihazlardan ayar değiştirilemez.
 
-- Durum: `otomatik-baslat.bat --durum` · Kapatmak: `otomatik-baslat.bat --kapat`
-- Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`
-- Proje klasörünü Google Drive'ın sanal sürücüsü (G:) gibi oturum açılınca bağlanan bir yere değil, `C:\kamera-paneli` gibi normal bir klasöre koyun.
-
-### Panel şifresi (isteğe bağlı)
-
-**`sifre-belirle.bat`** ile bir şifre belirleyin. Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Paneli yeniden başlatınca:
+Şifre koyulunca:
 
 - Panel açılınca giriş ekranı gelir. Giriş yapılmadan sunucu hiçbir isteğe yanıt vermez: API `401` döner, sayfalar giriş ekranına yönlenir, canlı görüntü bağlantısı kurulmaz.
 - "Beni hatırla" işaretlenirse oturum 30 gün sürer; işaretlenmezse tarayıcı kapanınca biter.
 - Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
-- Şifre değişince açık bütün oturumlar kapanır.
-- Kaldırmak için: `sifre-belirle.bat --kapat`.
+- Şifre değişince diğer bütün oturumlar kapanır.
 
 <img src="docs/screenshots/7-giris.png" width="640" alt="Giriş ekranı">
 
-Panel ağa açıksa (`HOST=0.0.0.0`) şifre koymanız önerilir; açılışta şifre yoksa uyarı verilir.
+#### Bat dosyaları (yedek yol)
+
+Ayarlar penceresine ulaşılamadığında işe yarar:
+
+- **Şifreyi unuttuysanız:** `sifre-belirle.bat` ile yeni şifre belirleyin (`--kapat` ile kaldırın).
+- **Bilgisayar açılınca başlatmayı tamamen kaldırmak:** `otomatik-baslat.bat --kapat` (görevi ve Güvenlik Duvarı kurallarını siler). Durum: `otomatik-baslat.bat --durum`.
+- Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`
+- "Bilgisayar açılınca" modu için proje klasörünü Google Drive'ın sanal sürücüsü (G:) gibi oturum açılınca bağlanan bir yere değil, `C:\kamera-paneli` gibi normal bir klasöre koyun.
 
 ## Kamera ekleme
 

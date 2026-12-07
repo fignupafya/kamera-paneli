@@ -212,4 +212,30 @@ EN: dict[str, str] = {
         "Password saved ({path}). Restart the panel for it to take effect; all open sessions will be logged out.",
     "Panel şifresi kaldırıldı. Panel artık şifresiz açılır (yeniden başlatınca).":
         "Panel password removed. The panel opens without a password (after a restart).",
+    # ayarlar ekranı
+    "UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. Ayarlar'dan şifre koyun.":
+        "WARNING: The panel is open to other devices on the network but has no password. Set one in Settings.",
+    "Panel şifresi yokken ayarlar yalnızca panelin çalıştığı bilgisayardan değiştirilebilir.":
+        "Without a panel password, settings can only be changed on the computer running the panel.",
+    "Mevcut şifre yanlış.": "The current password is wrong.",
+    "Şifre kaydedildi. Diğer cihazlardaki oturumlar kapandı.": "Password saved. Sessions on other devices were signed out.",
+    "Panel ev ağına açıkken şifre kaldırılamaz. Önce diğer cihazlardan erişimi kapatın.":
+        "The password cannot be removed while the panel is open to the home network. Turn off access from other devices first.",
+    "Panel şifresi kaldırıldı.": "Panel password removed.",
+    "Diğer cihazlardan erişim için önce panel şifresi belirleyin.":
+        "Set a panel password first to allow access from other devices.",
+    "{port} portunu canlı görüntü sunucusu kullanıyor; başka bir port seçin.":
+        "Port {port} is used by the live video server; choose another port.",
+    "{port} portu başka bir program tarafından kullanılıyor.": "Port {port} is used by another program.",
+    "Bilinmeyen otomatik başlatma seçeneği.": "Unknown autostart option.",
+    "Bu seçenek yönetici onayı ister; panelin çalıştığı bilgisayardan açın.":
+        "This option needs administrator approval; turn it on from the computer running the panel.",
+    "Otomatik başlatma yalnızca Windows'ta ayarlanabilir.": "Autostart can only be set up on Windows.",
+    "Bu ayar için bilgisayarda yönetici onayı gerekir; panelin çalıştığı bilgisayarda oturum açıkken değiştirin.":
+        "This setting needs administrator approval; change it while signed in on the computer running the panel.",
+    "Başlangıç kısayolu oluşturulamadı.": "Could not create the startup shortcut.",
+    "Yönetici onayı verilmedi; değişiklik yapılmadı.": "Administrator approval was not given; nothing was changed.",
+    "Yönetici onayı istenemedi.": "Could not ask for administrator approval.",
+    "İşlem zamanında bitmedi.": "The operation did not finish in time.",
+    "İşlem başarısız oldu (çıkış kodu {code}).": "The operation failed (exit code {code}).",
 }

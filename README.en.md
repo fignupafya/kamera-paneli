@@ -49,37 +49,40 @@ The programs are installed outside the project folder, so large files are not sy
 
 The panel runs **in the background**: no window stays open and a camera icon appears next to the clock. Click the icon to open the panel; right-click for **Restart**, **Log files** and **Quit panel**. If the panel stops unexpectedly, the icon tells you and starts it again. (To run the panel in a window as before: `baslat.bat -Console`.)
 
-**Opening from a phone:** first set a panel password (below), then copy `.env.example` to `.env`, set `HOST=0.0.0.0` and open `http://<computer's-IP>:8080` on the phone.
-
 **Console language:** the startup window and `sifre-belirle.bat` follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `.env` to choose it yourself.
 
-### Start automatically at boot (optional)
+### Settings
 
-For an always-on computer such as a home server. The panel starts in the background when the computer boots, **without a window or browser**, even if nobody signs in.
+Password, phone access, port and autostart are set inside the panel: click the **settings icon** (sliders) in the top bar. Changes apply right away; no bat files or `.env` editing needed.
 
-1. Start the panel once with `baslat.bat` (so everything gets installed).
-2. To open it from other devices: set a panel password and set `HOST=0.0.0.0` in `.env`.
-3. Run **`otomatik-baslat.bat`** and accept the administrator prompt.
+- **Panel password:** set, change or remove it (at least 8 characters). It is not written to `.env` as plain text but as a PBKDF2 hash. Changing it asks for the current password.
+- **Network:** turning on "Access from phones and other devices" opens the panel to your home network and shows the computer's address (e.g. `http://192.168.1.20:8080`). This needs a password. The port is changed here too; the panel restarts itself on the new port and the page moves there.
+- **Start automatically:**
+  - *Off:* you start the panel yourself (`baslat.bat`).
+  - *When I sign in:* starts in the background with the icon next to the clock when you sign in to Windows. No administrator rights needed.
+  - *When the computer starts:* starts in the background even if nobody signs in (for a home server). There is no tray icon in this mode.
 
-There is no tray icon in this mode (it runs before anyone signs in); open the panel with `baslat.bat` or its address as usual. A Windows Task Scheduler task is added: it starts the panel 30 s after boot (so the network is up) and restarts it every minute if it stops. Your password is not stored. If the panel is open to the network, the needed ports are allowed in Windows Firewall for **private** networks only. The panel starts right away; no reboot needed.
+**Administrator approval is asked only when needed.** The panel runs with normal user rights. Windows asks for approval for just two things: setting up the "when the computer starts" task the first time, and opening the port in Windows Firewall for network access. The approval is used for that one step only and dropped when it ends. If the rule already exists, nothing is asked. Firewall rules apply to **private** networks only.
 
-- Status: `otomatik-baslat.bat --status` · Turn off: `otomatik-baslat.bat --off`
-- Logs: `%LOCALAPPDATA%\kamera-paneli\logs`
-- Keep the project in a normal folder such as `C:\kamera-paneli`, not in a place that is only mounted after sign-in (like Google Drive's virtual G: drive).
+Settings can only be changed on that computer itself or by someone signed in with the password; without a password, other devices cannot change settings.
 
-### Panel password (optional)
-
-Set a password with **`sifre-belirle.bat`**. It is not written to `.env` as plain text but as a PBKDF2 hash. After restarting the panel:
+With a password set:
 
 - A sign-in screen appears. Until you sign in the server answers nothing: the API returns `401`, pages redirect to the sign-in screen, and no live video connection is made.
 - With "Remember me" the session lasts 30 days; otherwise it ends when the browser closes.
 - After repeated wrong attempts the wait doubles each time (30 s, 1 min, 2 min … at most 15 min).
-- Changing the password signs out every open session.
-- To remove it: `sifre-belirle.bat --off`.
+- Changing the password signs out every other session.
 
 <img src="docs/screenshots/en/7-giris.png" width="640" alt="Sign-in screen">
 
-If the panel is open to the network (`HOST=0.0.0.0`) a password is recommended; the panel warns at startup if there is none.
+#### Bat files (fallback)
+
+Useful when you cannot reach the Settings window:
+
+- **Forgot the password:** set a new one with `sifre-belirle.bat` (`--off` removes it).
+- **Fully remove start-at-boot:** `otomatik-baslat.bat --off` (deletes the task and the firewall rules). Status: `otomatik-baslat.bat --status`.
+- Logs: `%LOCALAPPDATA%\kamera-paneli\logs`
+- For "when the computer starts", keep the project in a normal folder such as `C:\kamera-paneli`, not in a place that is only mounted after sign-in (like Google Drive's virtual G: drive).
 
 ## Adding cameras
 

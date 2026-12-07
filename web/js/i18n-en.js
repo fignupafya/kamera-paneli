@@ -139,4 +139,54 @@ export const EN = {
   "Silindi.": "Deleted.",
   '"{name}" silinsin mi?': 'Delete "{name}"?',
   "{name} silinsin mi?": "Delete {name}?",
+
+  // ayarlar
+  "Ayarlar": "Settings",
+  "Panel şifresi": "Panel password",
+  "Mevcut şifre": "Current password",
+  "Yeni şifre (en az {n} karakter)": "New password (at least {n} characters)",
+  "Yeni şifre (tekrar)": "New password (again)",
+  "Şifre en az {n} karakter olmalı.": "The password must be at least {n} characters.",
+  "Şifreler aynı değil.": "The passwords do not match.",
+  "Şifreyi değiştir": "Change password",
+  "Şifre koy": "Set password",
+  "Şifreyi kaldır": "Remove password",
+  "Şifreyi kaldırmak için mevcut şifreyi yazın.": "Enter the current password to remove it.",
+  "Panel şifresi kaldırılsın mı?": "Remove the panel password?",
+  "Panel şifreyle korunuyor. Şifreyi değiştirince diğer cihazlardaki oturumlar kapanır.":
+    "The panel is password-protected. Changing the password signs out other devices.",
+  "Panel şifresiz açılıyor. Yalnızca bu bilgisayardan açılabildiği sürece sorun değil; diğer cihazlardan erişim için şifre gerekir.":
+    "The panel opens without a password. That is fine while only this computer can open it; access from other devices needs a password.",
+  "Panel şifresi yokken ayarlar yalnızca panelin çalıştığı bilgisayardan değiştirilebilir.":
+    "Without a panel password, settings can only be changed on the computer running the panel.",
+  "Ağ": "Network",
+  "Telefon ve diğer cihazlardan erişim": "Access from phones and other devices",
+  "Önce bir panel şifresi belirleyin.": "Set a panel password first.",
+  "Ev ağındaki cihazlardan: {addresses}": "From devices on your home network: {addresses}",
+  "Port": "Port",
+  "Dışarıdan (ev ağı dışından) erişim için panel internete açılmaz; Tailscale gibi bir VPN kullanın.":
+    "For access from outside your home, the panel is not opened to the internet; use a VPN such as Tailscale.",
+  "Değişiklik yok.": "Nothing changed.",
+  "Bu cihazdan panele erişim kesilecek. Devam edilsin mi?": "This device will lose access to the panel. Continue?",
+  "Panel birkaç saniyeliğine yeniden başlayacak. Devam edilsin mi?": "The panel will restart for a few seconds. Continue?",
+  "Güvenlik duvarı kuralı eklenemedi. Diğer cihazlar bağlanamazsa bu ayarı panelin çalıştığı bilgisayardan kaydedin.":
+    "The firewall rule could not be added. If other devices cannot connect, save this setting on the computer running the panel.",
+  "Kaydedildi. Panel artık yalnızca kendi bilgisayarından açılır.": "Saved. The panel now only opens on its own computer.",
+  "Panel yeniden başlatılıyor…": "Restarting the panel…",
+  "Panel yeni adreste yanıt vermedi: {url}": "The panel did not answer at the new address: {url}",
+  "Otomatik başlatma": "Start automatically",
+  "Yalnızca Windows'ta ayarlanabilir.": "Only available on Windows.",
+  "Kapalı": "Off",
+  "Paneli kendiniz açarsınız (baslat.bat).": "You start the panel yourself (baslat.bat).",
+  "Oturum açınca": "When I sign in",
+  "Windows'a giriş yapınca saatin yanındaki simgeyle arka planda başlar.":
+    "Starts in the background with the icon next to the clock when you sign in to Windows.",
+  "Bilgisayar açılınca": "When the computer starts",
+  "Kimse oturum açmasa da arka planda başlar (ev sunucusu için). İlk açışta Windows yönetici onayı ister; onay yalnızca bu kurulum için kullanılır.":
+    "Starts in the background even if nobody signs in (for a home server). The first time, Windows asks for administrator approval, used only for this setup.",
+  "Bu seçeneği panelin çalıştığı bilgisayardan açın.": "Turn this on from the computer running the panel.",
+  "Panel şu an bilgisayar açılınca başlatılmış olarak arka planda çalışıyor.":
+    "The panel is currently running in the background, started with the computer.",
+  "Windows onay penceresini onaylayın. Panel arka plana geçerken sayfa birkaç saniye kopabilir.":
+    "Approve the Windows prompt. The page may disconnect for a few seconds while the panel moves to the background.",
 };

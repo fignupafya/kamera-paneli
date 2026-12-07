@@ -39,13 +39,15 @@ if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $hash) {
 $port = 8080
 $envFile = Join-Path $projectDir '.env'
 if (Test-Path $envFile) {
-    $line = Select-String -Path $envFile -Pattern '^\s*PORT\s*=\s*(\d+)' | Select-Object -First 1
+    $line = Select-String -Path $envFile -Pattern '^\s*PORT\s*=\s*[''"]?(\d+)' | Select-Object -Last 1
     if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }
 }
 $url = "http://localhost:$port"
 
 if ($Background) {
     # Started by Task Scheduler at boot: no window, no browser. Each start overwrites the previous log.
+    # Settings can switch this off without administrator rights: the task then finds this file and stops.
+    if (Test-Path (Join-Path $localDir 'autostart-off')) { exit 0 }
     $logs = Join-Path $localDir 'logs'
     New-Item -ItemType Directory -Force $logs | Out-Null
     $env:PYTHONIOENCODING = 'utf-8'

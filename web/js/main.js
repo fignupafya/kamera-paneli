@@ -8,6 +8,7 @@ import { hideHome, showHome } from "./home.js";
 import { languagePicker, translatePage } from "./i18n.js";
 import { fillIcons } from "./icons.js";
 import { loadPlayer } from "./live.js";
+import { openSettings } from "./settings.js";
 import { findCamera, loadState } from "./state.js";
 
 function route() {
@@ -40,6 +41,7 @@ languagePicker(document.getElementById("language"));
 fillIcons();
 const auth = await api.authStatus();
 document.getElementById("logout").hidden = !auth.enabled;
+document.getElementById("open-settings").addEventListener("click", openSettings);
 document.getElementById("logout").addEventListener("click", async () => {
   await api.logout().catch(() => {});
   location.href = "/login.html";

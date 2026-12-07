@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app import auth_web, live_proxy
+from app import auth_web, live_proxy, settings_api
 from app.api import router
 from app.auth import Sessions
 from app.auth_web import AuthGuard, AuthState
@@ -22,6 +24,7 @@ from app.recording_cache import RecordingCache
 from app.repository import CameraRepository, JsonCameraRepository, JsonViewRepository, ViewRepository
 from app.service import CameraService
 from app.streaming import Go2rtcServer, StreamServer
+from app.system import SystemIntegration
 from app.views import ViewService
 
 # go2rtc'nin API'si yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panel üzerinden alır (live_proxy).
@@ -45,6 +48,7 @@ def create_app(
     repository: CameraRepository | None = None,
     streams: StreamServer | None = None,
     views: ViewRepository | None = None,
+    system: SystemIntegration | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     settings.expose_tools_on_path()
@@ -76,8 +80,13 @@ def create_app(
     app.state.views = ViewService(views, repository)
     app.state.recording_cache = RecordingCache(settings.cache_dir / "recordings")
     app.state.auth = auth
+    app.state.system = system or SystemIntegration(settings)
+    app.state.restart_requested = False
+    # run() bunu gerçek yeniden başlatmayla değiştirir (ayarlar ekranında port/ağ değişince)
+    app.state.request_restart = lambda: setattr(app.state, "restart_requested", True)
     app.include_router(auth_web.router)
     app.include_router(live_proxy.router)
+    app.include_router(settings_api.router)
     app.include_router(router)
     app.mount("/", FreshStaticFiles(directory=PROJECT_DIR / "web", html=True), name="web")
     app.add_middleware(AuthGuard, auth=auth)  # şifre tanımlıysa giriş yapılmamış istekleri durdurur
@@ -100,14 +109,44 @@ def run() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    settings = Settings()
-    language = system_language(settings.language)
-    shown_host = "localhost" if settings.host in ("127.0.0.1", "0.0.0.0") else settings.host
-    print(translate(f"Kamera Paneli: http://{shown_host}:{settings.port}", language))
-    if settings.host not in ("127.0.0.1", "localhost") and not settings.panel_password_hash:
-        print(translate("UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. "
-                        "sifre-belirle.bat ile şifre koyun.", language))
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+    while True:  # ayarlar ekranı port/ağ değiştirince süreç kapanmadan yeni ayarlarla yeniden başlar
+        settings = Settings()
+        language = system_language(settings.language)
+        shown_host = "localhost" if settings.host in ("127.0.0.1", "0.0.0.0") else settings.host
+        print(translate(f"Kamera Paneli: http://{shown_host}:{settings.port}", language), flush=True)
+        if settings.lan_access and not settings.panel_password_hash:
+            print(translate("UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. "
+                            "Ayarlar'dan şifre koyun.", language), flush=True)
+        app = create_app(settings)
+        # açık canlı görüntü bağlantıları kapanmayı bekletmesin
+        server = uvicorn.Server(uvicorn.Config(app, host=settings.host, port=settings.port,
+                                               timeout_graceful_shutdown=3))
+
+        def restart(app=app, server=server):
+            app.state.restart_requested = True
+            threading.Timer(0.5, setattr, args=(server, "should_exit", True)).start()  # önce cevap gitsin
+
+        app.state.request_restart = restart
+        server.run()
+        if not app.state.restart_requested:
+            break
+        _reload_env(settings.env_file)
+
+
+# Ayarlar ekranının yazdığı değerler: .env'den silinmişse ortamdan da silinir
+_MANAGED_KEYS = ("HOST", "PORT", "PANEL_PASSWORD_HASH")
+
+
+def _reload_env(env_file) -> None:
+    from dotenv import dotenv_values
+
+    values = dotenv_values(env_file) if env_file.is_file() else {}
+    for key, value in values.items():
+        if value is not None:
+            os.environ[key] = value
+    for key in _MANAGED_KEYS:
+        if key not in values:
+            os.environ.pop(key, None)
 
 
 if __name__ == "__main__":

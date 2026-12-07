@@ -14,7 +14,7 @@ import asyncio
 import urllib.request
 from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
@@ -58,8 +58,8 @@ async def live_socket(websocket: WebSocket, src: str) -> None:
     finally:
         try:
             await websocket.close()
-        except RuntimeError:
-            pass  # zaten kapalı
+        except (RuntimeError, WebSocketDisconnect):
+            pass  # tarayıcı zaten ayrıldı (sayfa değişti ya da kapandı)
 
 
 async def _pipe(browser: WebSocket, upstream) -> None:

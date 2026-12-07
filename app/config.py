@@ -10,7 +10,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_DIR / ".env")
+ENV_FILE = Path(os.getenv("ENV_FILE") or PROJECT_DIR / ".env")  # ENV_FILE: denemeler için başka bir dosya
+load_dotenv(ENV_FILE)
 
 _EXE = ".exe" if sys.platform == "win32" else ""
 
@@ -50,6 +51,14 @@ class Settings:
     language: str = field(default_factory=lambda: os.getenv("PANEL_LANG", "auto").strip().lower())
     # Doluysa panel şifre ister (sifre-belirle.bat ya da `python -m app.auth` üretir). Boşsa şifresiz.
     panel_password_hash: str = field(default_factory=lambda: os.getenv("PANEL_PASSWORD_HASH", "").strip())
+    # Ayarlar ekranının değişiklikleri yazdığı dosya
+    env_file: Path = field(default_factory=lambda: ENV_FILE)
+    # Bu bilgisayara özel, eşitlenmeyen dosyalar (venv, programlar, loglar)
+    local_dir: Path = field(default_factory=_default_local_dir)
+
+    @property
+    def lan_access(self) -> bool:
+        return self.host not in ("127.0.0.1", "localhost", "::1")
 
     @property
     def session_secret_file(self) -> Path:
