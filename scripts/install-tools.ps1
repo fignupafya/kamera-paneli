@@ -29,11 +29,38 @@ function Find-Asset([string]$repo, [string[]]$releases, [string[]]$patterns) {
     throw "No matching download found in $repo ($($patterns -join ' / '))."
 }
 
+# Downloads with a progress bar. A stalled connection is dropped and resumed where it stopped
+# (Invoke-WebRequest in PowerShell 5.1 has no read timeout and can hang forever on a dead connection).
+# Uses curl.exe, which ships with Windows 10 and later; falls back to Invoke-WebRequest without it.
+function Save-Download([string]$url, [string]$file, [long]$size) {
+    # A file left by an earlier run may belong to an older build (BtbN replaces 'latest' daily): never reuse it.
+    Remove-Item $file -Force -ErrorAction SilentlyContinue
+    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+    if (-not (Test-Path $curl)) {
+        Invoke-WebRequest $url -OutFile $file -TimeoutSec 600
+        return
+    }
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        if ((Test-Path $file) -and (Get-Item $file).Length -eq $size) { return }
+        # -C - resumes a partial file; --speed-limit/--speed-time drop a connection stuck below 1 KB/s for 30 s
+        & $curl -L --fail --progress-bar -C - --connect-timeout 20 --speed-limit 1024 --speed-time 30 -o $file $url
+        if ($LASTEXITCODE -eq 0) {
+            if ((Get-Item $file).Length -eq $size) { return }
+            Remove-Item $file -Force  # wrong size (file replaced on the server meanwhile): start over
+            continue
+        }
+        if ($LASTEXITCODE -eq 33) { Remove-Item $file -Force }  # server cannot resume: start over
+        Write-Host "Download interrupted (curl exit code $LASTEXITCODE), retrying ($attempt/5)..."
+        Start-Sleep -Seconds 3
+    }
+    throw "Download failed: $url"
+}
+
 function Install-FromZip($asset, [string[]]$exeNames) {
     $zip = Join-Path $env:TEMP $asset.name
     $unpack = Join-Path $env:TEMP ([IO.Path]::GetFileNameWithoutExtension($asset.name))
     Write-Host "Downloading $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)..."
-    Invoke-WebRequest $asset.browser_download_url -OutFile $zip
+    Save-Download $asset.browser_download_url $zip $asset.size
     Remove-Item $unpack -Recurse -Force -ErrorAction SilentlyContinue
     Expand-Archive $zip -DestinationPath $unpack
     foreach ($name in $exeNames) {
