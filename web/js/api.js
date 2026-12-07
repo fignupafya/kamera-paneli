@@ -1,18 +1,23 @@
-// Sunucu API'si. Arayüzün geri kalanı fetch'i doğrudan kullanmaz.
+// Sunucu API'si. Arayüzün geri kalanı fetch'i doğrudan kullanmaz (kayıt videoları hariç: onlar da langHeaders kullanır).
+
+import { lang, t } from "./i18n.js";
+
+/** Sunucu mesajlarını (hatalar, etiketler) seçili dilde göndersin. */
+export const langHeaders = { "X-Lang": lang };
 
 async function request(method, path, body) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    headers: { ...langHeaders, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401 && !path.startsWith("/auth/")) {
     location.href = "/login.html"; // oturum bitti ya da şifre değişti
-    throw new Error("Giriş yapmanız gerekiyor.");
+    throw new Error(t("Giriş yapmanız gerekiyor."));
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const detail = typeof data.detail === "string" ? data.detail : `İstek başarısız (${res.status})`;
+    const detail = typeof data.detail === "string" ? data.detail : t("İstek başarısız ({status})", { status: res.status });
     throw new Error(detail);
   }
   return res.status === 204 ? null : res.json();

@@ -5,6 +5,7 @@ import { isArranging } from "./arrange.js";
 import { hideCamera, showCamera } from "./camera.js";
 import { openEditor, setupEditor } from "./editor.js";
 import { hideHome, showHome } from "./home.js";
+import { languagePicker, translatePage } from "./i18n.js";
 import { fillIcons } from "./icons.js";
 import { loadPlayer } from "./live.js";
 import { findCamera, loadState } from "./state.js";
@@ -34,6 +35,8 @@ function rerender() {
   route();
 }
 
+translatePage();
+languagePicker(document.getElementById("language"));
 fillIcons();
 const auth = await api.authStatus();
 document.getElementById("logout").hidden = !auth.enabled;

@@ -1,6 +1,7 @@
 // Kameranın kendi hafızasındaki (SD kart) kayıtlar: gün seçimi, saat saat liste, sırayla oynatma.
 
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { $, clock, dayLabel, duration, el, pad } from "./ui.js";
 
 /**
@@ -17,7 +18,7 @@ export function createRecordings(container, camera, player) {
 
   async function load() {
     if (days) return; // aynı kamerada sekmeler arası geçişte yeniden yükleme
-    daySelect.replaceChildren(new Option("Yükleniyor…", ""));
+    daySelect.replaceChildren(new Option(t("Yükleniyor…"), ""));
     list.replaceChildren();
     try {
       days = await api.recordingDays(camera.id);
@@ -26,8 +27,8 @@ export function createRecordings(container, camera, player) {
       return showError(error);
     }
     if (!days.length) {
-      daySelect.replaceChildren(new Option("Kayıt yok", ""));
-      list.replaceChildren(el("p", { class: "muted pad" }, "Kameranın hafızasında kayıt bulunamadı."));
+      daySelect.replaceChildren(new Option(t("Kayıt yok"), ""));
+      list.replaceChildren(el("p", { class: "muted pad" }, t("Kameranın hafızasında kayıt bulunamadı.")));
       return;
     }
     daySelect.replaceChildren(...days.map((d) => new Option(dayLabel(d), d)));
@@ -39,7 +40,7 @@ export function createRecordings(container, camera, player) {
     const index = days.indexOf(day);
     $("#day-prev", container).disabled = index >= days.length - 1; // daha eski gün yok
     $("#day-next", container).disabled = index <= 0;
-    list.replaceChildren(el("p", { class: "muted pad" }, "Yükleniyor…"));
+    list.replaceChildren(el("p", { class: "muted pad" }, t("Yükleniyor…")));
     try {
       items = await api.recordings(camera.id, day);
     } catch (error) {
@@ -51,7 +52,7 @@ export function createRecordings(container, camera, player) {
 
   function render() {
     if (!items.length) {
-      list.replaceChildren(el("p", { class: "muted pad" }, "Bu gün kayıt yok."));
+      list.replaceChildren(el("p", { class: "muted pad" }, t("Bu gün kayıt yok.")));
       return;
     }
     const byHour = new Map();

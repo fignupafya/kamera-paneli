@@ -1,5 +1,7 @@
 // Küçük ortak yardımcılar.
 
+import { locale, t } from "./i18n.js";
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 
 /** el("button", { class: "btn", onclick }, "Metin") */
@@ -45,9 +47,12 @@ export const clock = (epoch, seconds = true) => {
   const d = new Date(epoch * 1000);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`;
 };
-export const duration = (s) => (s < 60 ? `${s} sn` : s < 3600 ? `${Math.round(s / 60)} dk` : `${(s / 3600).toFixed(1)} sa`);
+export const duration = (s) =>
+  s < 60 ? t("{n} sn", { n: s })
+    : s < 3600 ? t("{n} dk", { n: Math.round(s / 60) })
+      : t("{n} sa", { n: (s / 3600).toFixed(1) });
 export const dayLabel = (isoDay) =>
-  new Date(`${isoDay}T00:00`).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  new Date(`${isoDay}T00:00`).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 
 /** Klavye kısayollarında yazı alanlarını atlamak için. */
 export const isTyping = (event) =>

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from app.auth import COOKIE_NAME, LoginLimiter, Sessions, verify_password
 
 PUBLIC_PATHS = frozenset({
-    "/login.html", "/style.css", "/js/login.js", "/favicon.ico",
+    "/login.html", "/style.css", "/js/login.js", "/js/i18n.js", "/js/i18n-en.js", "/favicon.ico",
     "/api/auth/login", "/api/auth/status",
 })
 

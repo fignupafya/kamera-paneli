@@ -82,7 +82,7 @@ class TapoAdapter(CameraAdapter):
             else:
                 ok = False
                 messages.append("Kamera Hesabı girilmiş ama RTSP portu kapalı: uygulamada Kamera Hesabının açık olduğundan emin olun.")
-        return CheckResult(ok, " ".join(messages), details)
+        return CheckResult(ok, "\n".join(messages), details)  # satır satır: her biri ayrı çevrilebilir
 
     def verify(self, settings: Mapping[str, Any]) -> None:
         if not settings.get("cloud_password"):

@@ -1,6 +1,6 @@
 # Installs the external programs the panel needs into the tools folder (outside Google Drive):
-#   go2rtc  - live video in the browser            https://github.com/AlexxIT/go2rtc
-#   ffmpeg  - playing recordings from Tapo SD cards https://github.com/BtbN/FFmpeg-Builds
+#   go2rtc  - live video in the browser (required)          https://github.com/AlexxIT/go2rtc
+#   ffmpeg  - playing recordings from camera SD cards (optional) https://github.com/BtbN/FFmpeg-Builds
 # Already installed programs are skipped; use -Force to reinstall.
 # Usage:  powershell -ExecutionPolicy Bypass -File scripts\install-tools.ps1 [-ToolsDir <folder>] [-Force]
 # (Messages are ASCII on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.)
@@ -13,21 +13,23 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is very slow with the progress bar
 New-Item -ItemType Directory -Force $ToolsDir | Out-Null
+$headers = @{ 'User-Agent' = 'kamera-paneli' }
 
-function Get-LatestAsset([string]$repo, [string]$assetName) {
-    $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'kamera-paneli' }
-    $asset = $release.assets | Where-Object { $_.name -eq $assetName } | Select-Object -First 1
-    if (-not $asset) { throw "$assetName not found in the latest $repo release ($($release.tag_name))." }
-    return $asset
+# Finds a release asset whose name matches one of the patterns, trying each release in order.
+# $releases: '@newest' = the newest release; anything else = a release tag (BtbN keeps fixed file names under tag 'latest').
+function Find-Asset([string]$repo, [string[]]$releases, [string[]]$patterns) {
+    foreach ($release in $releases) {
+        $url = if ($release -eq '@newest') { "https://api.github.com/repos/$repo/releases/latest" } else { "https://api.github.com/repos/$repo/releases/tags/$release" }
+        try { $info = Invoke-RestMethod $url -Headers $headers } catch { continue }
+        foreach ($pattern in $patterns) {
+            $asset = $info.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
+            if ($asset) { return $asset }
+        }
+    }
+    throw "No matching download found in $repo ($($patterns -join ' / '))."
 }
 
-function Install-FromZip([string]$repo, [string]$assetName, [string[]]$exeNames) {
-    $targets = $exeNames | ForEach-Object { Join-Path $ToolsDir "$_.exe" }
-    if (-not $Force -and -not ($targets | Where-Object { -not (Test-Path $_) })) {
-        Write-Host "Already installed: $($exeNames -join ', ')"
-        return
-    }
-    $asset = Get-LatestAsset $repo $assetName
+function Install-FromZip($asset, [string[]]$exeNames) {
     $zip = Join-Path $env:TEMP $asset.name
     $unpack = Join-Path $env:TEMP ([IO.Path]::GetFileNameWithoutExtension($asset.name))
     Write-Host "Downloading $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)..."
@@ -44,5 +46,25 @@ function Install-FromZip([string]$repo, [string]$assetName, [string[]]$exeNames)
     Write-Host "Installed: $($exeNames -join ', ') -> $ToolsDir"
 }
 
-Install-FromZip 'AlexxIT/go2rtc' 'go2rtc_win64.zip' @('go2rtc')
-Install-FromZip 'BtbN/FFmpeg-Builds' 'ffmpeg-master-latest-win64-gpl.zip' @('ffmpeg', 'ffprobe')
+function Test-Installed([string[]]$exeNames) {
+    -not $Force -and -not ($exeNames | Where-Object { -not (Test-Path (Join-Path $ToolsDir "$_.exe")) })
+}
+
+# go2rtc is required: without it there is no live video.
+if (Test-Installed @('go2rtc')) {
+    Write-Host 'Already installed: go2rtc'
+} else {
+    Install-FromZip (Find-Asset 'AlexxIT/go2rtc' @('@newest') @('^go2rtc_win64\.zip$')) @('go2rtc')
+}
+
+# ffmpeg is optional: only playing SD card recordings needs it. A failure here does not stop the panel.
+if (Test-Installed @('ffmpeg', 'ffprobe')) {
+    Write-Host 'Already installed: ffmpeg, ffprobe'
+} else {
+    try {
+        $asset = Find-Asset 'BtbN/FFmpeg-Builds' @('latest', '@newest') @('^ffmpeg-master-latest-win64-gpl\.zip$', '^ffmpeg-.*-win64-gpl\.zip$')
+        Install-FromZip $asset @('ffmpeg', 'ffprobe')
+    } catch {
+        Write-Warning "ffmpeg could not be installed ($($_.Exception.Message)). The panel works, but playing camera recordings will not until ffmpeg is installed. Run this script again later."
+    }
+}

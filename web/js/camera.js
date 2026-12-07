@@ -2,8 +2,10 @@
 //
 // Kısayollar:  ← / →  önceki / sonraki kamera   F  tam ekran   Esc  tüm kameralar
 
+import { langHeaders } from "./api.js";
 import { renderControls } from "./controls.js";
 import { openEditor } from "./editor.js";
+import { t } from "./i18n.js";
 import { fillIcons } from "./icons.js";
 import { createRecordings } from "./recordings.js";
 import { watchForFreeze } from "./freeze.js";
@@ -96,12 +98,12 @@ function updateTalkButton(live) {
   const button = $("#talk");
   button.hidden = !(live && current.features.talk);
   button.classList.toggle("active", talking);
-  button.querySelector(".talk-label").textContent = talking ? "Konuşmayı bitir" : "Konuş";
+  button.querySelector(".talk-label").textContent = talking ? t("Konuşmayı bitir") : t("Konuş");
 }
 
 $("#talk").addEventListener("click", () => {
   if (!talking && !(window.isSecureContext && navigator.mediaDevices?.getUserMedia)) {
-    toast("Tarayıcı mikrofonu yalnızca güvenli bağlantıda verir: paneli bu bilgisayarda http://localhost:8080 adresinden açın.", false);
+    toast(t("Tarayıcı mikrofonu yalnızca güvenli bağlantıda verir: paneli bu bilgisayarda http://localhost:8080 adresinden açın."), false);
     return;
   }
   showLive({ talk: !talking }); // oynatıcı mikrofonla (ya da mikrofonsuz) yeniden bağlanır
@@ -110,7 +112,7 @@ $("#talk").addEventListener("click", () => {
 function setBadge(kind, text = "") {
   const badge = $("#stage-badge");
   badge.className = `badge ${kind}`;
-  badge.textContent = kind === "live" ? "Canlı" : text;
+  badge.textContent = kind === "live" ? t("Canlı") : text;
 }
 
 function showMessage(text, problem = false) {
@@ -128,11 +130,11 @@ let playing = null; // { recording, urlFor }
 async function load(url, { resumeAt = 0, compatible = false } = {}) {
   stopWatching();
   video.hidden = true;
-  showMessage(compatible ? "Kayıt bu tarayıcıya uygun biçime çevriliyor…" : "Kayıt kameranın hafızasından alınıyor…");
-  const res = await fetch(url); // önce kamera indirsin / çevrilsin; hata varsa mesajını gösterebilelim
+  showMessage(compatible ? t("Kayıt bu tarayıcıya uygun biçime çevriliyor…") : t("Kayıt kameranın hafızasından alınıyor…"));
+  const res = await fetch(url, { headers: langHeaders }); // önce kamera indirsin / çevrilsin; hata varsa mesajını gösterebilelim
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    showMessage(data.detail ?? `Kayıt alınamadı (${res.status}).`, true);
+    showMessage(data.detail ?? t("Kayıt alınamadı ({status}).", { status: res.status }), true);
     return false;
   }
   showMessage("");
@@ -148,7 +150,7 @@ async function load(url, { resumeAt = 0, compatible = false } = {}) {
 function switchToCompatible(automatic) {
   if (!playing) return;
   preferCompatible = true;
-  if (automatic) toast("Tarayıcınız bu kaydı oynatırken donuyordu; uyumlu biçime geçildi.");
+  if (automatic) toast(t("Tarayıcınız bu kaydı oynatırken donuyordu; uyumlu biçime geçildi."));
   load(playing.urlFor(true), { resumeAt: video.currentTime, compatible: true });
 }
 
@@ -162,7 +164,7 @@ const player = {
     $("#playback-bar").hidden = false;
     $("#prev-recording").disabled = !hasPrev;
     $("#next-recording").disabled = !hasNext;
-    setBadge("recording", `Kayıt · ${clock(recording.start, false)}`);
+    setBadge("recording", t("Kayıt · {time}", { time: clock(recording.start, false) }));
     playing = { recording, urlFor };
     return load(urlFor(preferCompatible), { compatible: preferCompatible });
   },
@@ -215,8 +217,8 @@ let recordings = null;
 function renderSide(camera) {
   recordings = camera.features.recordings ? createRecordings(panels.recordings, camera, player) : null;
   const available = [
-    camera.features.controls && ["controls", "Kontroller", () => renderControls(panels.controls, camera)],
-    camera.features.recordings && ["recordings", "Kayıtlar", () => recordings.load()],
+    camera.features.controls && ["controls", t("Kontroller"), () => renderControls(panels.controls, camera)],
+    camera.features.recordings && ["recordings", t("Kayıtlar"), () => recordings.load()],
   ].filter(Boolean);
 
   side.hidden = available.length === 0;

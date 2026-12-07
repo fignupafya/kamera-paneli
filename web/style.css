@@ -72,9 +72,13 @@ input:focus, select:focus, .btn:focus-visible, .icon-btn:focus-visible, .pill:fo
 }
 .brand { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 .appbar-actions { display: flex; gap: 6px; }
+.lang-select { background: transparent; border-color: transparent; color: var(--muted); cursor: pointer; padding: 0 6px; }
+.lang-select:hover { background: var(--surface-2); color: var(--text); }
+.lang-select option { background: var(--surface); color: var(--text); }
 
 /* ------------------------------------------------------------------ giriş sayfası */
-.login { flex: 1; display: grid; place-items: center; padding: 24px; }
+.login { flex: 1; display: grid; place-items: center; padding: 24px; position: relative; }
+.login-lang { position: absolute; top: 16px; right: 16px; }
 .login-card {
   width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 28px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 14px;

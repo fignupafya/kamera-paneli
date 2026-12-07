@@ -1,19 +1,21 @@
 // Kameranın kendi ayarları ve komutları. Liste sunucudan gelir (sunucu da kameraya sorar);
 // arayüz markayı ya da modeli bilmez, yalnızca kontrol tiplerini (aç/kapa, seçim, kaydırıcı, komut) çizer.
+// Ayar adları ve grupları sunucudan seçili dilde gelir.
 
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { busy, el, toast } from "./ui.js";
 
 export async function renderControls(container, camera) {
-  container.replaceChildren(el("p", { class: "muted pad" }, "Kamera ayarları okunuyor…"));
+  container.replaceChildren(el("p", { class: "muted pad" }, t("Kamera ayarları okunuyor…")));
   let state;
   try {
     state = await api.controls(camera.id);
   } catch (error) {
     container.replaceChildren(
       el("p", { class: "message fail" }, error.message),
-      el("button", { class: "btn small", onclick: () => renderControls(container, camera) }, "Tekrar dene"),
+      el("button", { class: "btn small", onclick: () => renderControls(container, camera) }, t("Tekrar dene")),
     );
     return;
   }
@@ -21,14 +23,14 @@ export async function renderControls(container, camera) {
   const settings = state.controls.filter((c) => c.type !== "action");
   const actions = state.controls.filter((c) => c.type === "action");
   const sections = [
-    state.ptz && group("Yön", ptzPad(camera)),
-    state.ptz && group("Kayıtlı konumlar", presets(camera, state.presets, refresh)),
+    state.ptz && group(t("Yön"), ptzPad(camera)),
+    state.ptz && group(t("Kayıtlı konumlar"), presets(camera, state.presets, refresh)),
     ...groupBy(settings).map(([title, items]) => group(title, el("div", { class: "rows" }, items.map((c) => row(camera, c))))),
-    actions.length > 0 && group("Komutlar", el("div", { class: "actions-grid" }, actions.map((c) => actionButton(camera, c, refresh)))),
+    actions.length > 0 && group(t("Komutlar"), el("div", { class: "actions-grid" }, actions.map((c) => actionButton(camera, c, refresh)))),
   ];
   // replaceChildren `false`ı metin olarak yazar: desteklenmeyen bölümler atılır
   container.replaceChildren(...sections.filter(Boolean));
-  if (!container.children.length) container.append(el("p", { class: "muted pad" }, "Bu kameranın ayarlanabilir bir özelliği yok."));
+  if (!container.children.length) container.append(el("p", { class: "muted pad" }, t("Bu kameranın ayarlanabilir bir özelliği yok.")));
 }
 
 /** Sunucunun verdiği sırayı koruyarak gruplar. */
@@ -99,7 +101,7 @@ function actionButton(camera, control, refresh) {
     onclick: (e) => (!control.confirm || confirm(control.confirm)) && busy(e.currentTarget, async () => {
       try {
         await api.runAction(camera.id, control.key);
-        toast(`${control.label}: tamam.`);
+        toast(t("{label}: tamam.", { label: control.label }));
       } catch (error) {
         refresh(); // kamera desteklemiyorsa düğme listeden kalkar
         throw error;
@@ -109,7 +111,7 @@ function actionButton(camera, control, refresh) {
 }
 
 function ptzPad(camera) {
-  const size = el("select", { class: "step", title: "Bir basışta dönme miktarı" },
+  const size = el("select", { class: "step", title: t("Bir basışta dönme miktarı") },
     [5, 15, 30, 60].map((n) => new Option(`${n}°`, n)));
   size.value = "15";
   const arrow = (name, dx, dy, label) => el("button", {
@@ -117,28 +119,29 @@ function ptzPad(camera) {
     onclick: (e) => busy(e.currentTarget, () => api.move(camera.id, dx * size.value, dy * size.value)),
   }, icon(name));
   return el("div", { class: "ptz" },
-    arrow("up", 0, 1, "Yukarı"), arrow("left", -1, 0, "Sola"), size, arrow("right", 1, 0, "Sağa"), arrow("down", 0, -1, "Aşağı"));
+    arrow("up", 0, 1, t("Yukarı")), arrow("left", -1, 0, t("Sola")), size,
+    arrow("right", 1, 0, t("Sağa")), arrow("down", 0, -1, t("Aşağı")));
 }
 
 function presets(camera, list, refresh) {
-  const name = el("input", { placeholder: "Bu konuma bir ad verin", maxLength: 40 });
+  const name = el("input", { placeholder: t("Bu konuma bir ad verin"), maxLength: 40 });
   const save = el("button", {
     class: "btn small",
     onclick: (e) => busy(e.currentTarget, async () => {
-      if (!name.value.trim()) return toast("Konum için bir ad yazın.", false);
+      if (!name.value.trim()) return toast(t("Konum için bir ad yazın."), false);
       await api.savePreset(camera.id, name.value.trim());
-      toast("Konum kaydedildi.");
+      toast(t("Konum kaydedildi."));
       refresh();
     }),
-  }, "Kaydet");
+  }, t("Kaydet"));
   const items = list.map((p) => el("div", { class: "preset" },
     el("button", { class: "preset-go", onclick: (e) => busy(e.currentTarget, () => api.gotoPreset(camera.id, p.id)) }, p.name),
     el("button", {
-      class: "icon-btn subtle", title: `"${p.name}" konumunu sil`,
-      onclick: (e) => confirm(`"${p.name}" konumu silinsin mi?`) &&
+      class: "icon-btn subtle", title: t('"{name}" konumunu sil', { name: p.name }),
+      onclick: (e) => confirm(t('"{name}" konumu silinsin mi?', { name: p.name })) &&
         busy(e.currentTarget, async () => { await api.deletePreset(camera.id, p.id); refresh(); }),
     }, icon("trash"))));
   return el("div", { class: "presets" },
-    items.length ? items : el("p", { class: "muted" }, "Henüz kayıtlı konum yok."),
+    items.length ? items : el("p", { class: "muted" }, t("Henüz kayıtlı konum yok.")),
     el("div", { class: "inline" }, name, save));
 }

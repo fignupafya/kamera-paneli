@@ -45,6 +45,9 @@ class Settings:
     go2rtc_webrtc_port: int = field(default_factory=lambda: int(os.getenv("GO2RTC_WEBRTC_PORT", "8555")))
     # Kayıtlı bilgilerin (ör. Tapo şifresi) hâlâ geçerli olduğu kaç saniyede bir denetlensin
     revalidate_interval: int = field(default_factory=lambda: int(os.getenv("REVALIDATE_INTERVAL", "60")))
+    # Komut satırı ve açılış mesajlarının dili: tr, en ya da auto (işletim sisteminin dili).
+    # Arayüzün dili tarayıcıda seçilir.
+    language: str = field(default_factory=lambda: os.getenv("PANEL_LANG", "auto").strip().lower())
     # Doluysa panel şifre ister (sifre-belirle.bat ya da `python -m app.auth` üretir). Boşsa şifresiz.
     panel_password_hash: str = field(default_factory=lambda: os.getenv("PANEL_PASSWORD_HASH", "").strip())
 

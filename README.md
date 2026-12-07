@@ -1,5 +1,7 @@
 # Kamera Paneli
 
+**Türkçe** · [English](README.en.md)
+
 Evdeki IP kameraları tek bir web sayfasından izlemek ve yönetmek için yerel bir panel. Bulut yok, abonelik yok; her şey kendi bilgisayarınızda çalışır.
 
 ![Kamera ızgarası](docs/screenshots/1-izgara.png)
@@ -15,6 +17,7 @@ Evdeki IP kameraları tek bir web sayfasından izlemek ve yönetmek için yerel 
 - **Görünümler**: kendi kamera gruplarınızı oluşturun, sürükleyerek sıralayın, sütun sayısını seçin.
 - **Kameraya sorarak çalışır**: hangi kameranın neyi desteklediği koda yazılmamıştır. Panel kameraya sorar; desteklenmeyen ayarı göstermez.
 - **Telefondan da kullanılır.**
+- **Türkçe ve İngilizce**: dil sağ üstten seçilir; ilk açılışta tarayıcının diline bakılır.
 
 | Kamera sayfası ve kontroller | Kayıt izleme |
 |---|---|
@@ -55,6 +58,8 @@ Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir
 - Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
 - Şifre değişince açık bütün oturumlar kapanır.
 - Kaldırmak için: `sifre-belirle.bat --kapat`.
+
+<img src="docs/screenshots/7-giris.png" width="640" alt="Giriş ekranı">
 
 Panel ağa açıksa (`HOST=0.0.0.0`) şifre koymanız önerilir; açılışta şifre yoksa uyarı verilir.
 
@@ -110,6 +115,9 @@ tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬�
 | `app/auth.py`, `app/auth_web.py` | İsteğe bağlı panel şifresi: özet, imzalı oturum çerezi, deneme sınırı, koruma katmanı. |
 | `app/media.py`, `app/recording_cache.py` | Kayıtların tarayıcıya uygun hale getirilmesi ve önbelleği. |
 | `web/js/` | Arayüz modülleri; kontrol paneli sunucunun bildirdiği listeden çizilir, arayüz markayı bilmez. |
+| `app/i18n.py`, `app/translations/`, `web/js/i18n*.js` | Dil desteği. Metinler kodda Türkçe yazılır; çeviriler "Türkçe metin → çeviri" sözlüklerinde durur. Sunucu mesajları API cevabı giderken (`X-Lang` başlığına göre), arayüz metinleri tarayıcıda çevrilir. |
+
+**Yeni dil:** `app/translations/` altına bir sözlük, `web/js/` altına `i18n-<kod>.js` ekleyip `app/i18n.py` ve `web/js/i18n.js` içindeki listelere yazın. `tests/test_i18n.py` eksik çevirileri yakalar.
 
 **Yeni marka:** `app/integrations/` altına API istemcisi, `app/adapters/` altına `CameraAdapter`'dan türeyen bir sınıf yazın ve `app/adapters/__init__.py` listesine ekleyin. Form ve kontrol paneli kendiliğinden oluşur.
 
@@ -120,7 +128,7 @@ tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬�
 & "$env:LOCALAPPDATA\kamera-paneli\venv\Scripts\python.exe" -m pytest
 ```
 
-Ayarların tamamı (port, klasörler) `.env.example` içinde.
+Ayarların tamamı (port, klasörler, komut satırı dili `PANEL_LANG`) `.env.example` içinde.
 
 ## Lisans
 

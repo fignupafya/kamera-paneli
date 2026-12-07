@@ -139,24 +139,27 @@ def _set_env_value(env_file: Path, key: str, value: str | None) -> None:
 
 
 def main(argv: list[str]) -> int:
-    from app.config import PROJECT_DIR
+    from app.config import PROJECT_DIR, Settings
+    from app.i18n import system_language, translate
 
+    language = system_language(Settings().language)
+    say = lambda text: translate(text, language)  # noqa: E731
     env_file = PROJECT_DIR / ".env"
-    if "--kapat" in argv:
+    if "--kapat" in argv or "--off" in argv:
         _set_env_value(env_file, "PANEL_PASSWORD_HASH", None)
-        print("Panel şifresi kaldırıldı. Panel artık şifresiz açılır (yeniden başlatınca).")
+        print(say("Panel şifresi kaldırıldı. Panel artık şifresiz açılır (yeniden başlatınca)."))
         return 0
-    print("Panel için yeni şifre belirleyin (en az 8 karakter). Yazarken ekranda görünmez.")
-    password = getpass.getpass("Şifre: ")
+    print(say("Panel için yeni şifre belirleyin (en az 8 karakter). Yazarken ekranda görünmez."))
+    password = getpass.getpass(say("Şifre: "))
     if len(password) < 8:
-        print("Şifre en az 8 karakter olmalı.")
+        print(say("Şifre en az 8 karakter olmalı."))
         return 1
-    if getpass.getpass("Şifre (tekrar): ") != password:
-        print("Şifreler aynı değil.")
+    if getpass.getpass(say("Şifre (tekrar): ")) != password:
+        print(say("Şifreler aynı değil."))
         return 1
     _set_env_value(env_file, "PANEL_PASSWORD_HASH", hash_password(password))
-    print(f"Şifre kaydedildi ({env_file}). Değişikliğin geçmesi için paneli yeniden başlatın;")
-    print("açık bütün oturumlar kapanır.")
+    print(say(f"Şifre kaydedildi ({env_file}). Değişikliğin geçmesi için paneli yeniden başlatın; "
+              "açık bütün oturumlar kapanır."))
     return 0
 
 

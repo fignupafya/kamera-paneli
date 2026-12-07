@@ -4,6 +4,7 @@
 // Değişiklikler "Bitti"ye basılınca kaydedilir, "Vazgeç" hepsini geri alır.
 
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { ALL_VIEW, state } from "./state.js";
 import { $, busy, el, toast } from "./ui.js";
 
@@ -85,7 +86,7 @@ function renderAddChips() {
           renderAddChips();
         },
       }, `+ ${camera.name}`))
-    : [el("span", { class: "muted" }, "Bütün kameralar bu görünümde.")]));
+    : [el("span", { class: "muted" }, t("Bütün kameralar bu görünümde."))]));
 }
 
 // ---------------------------------------------------------------- sürükle-bırak
@@ -124,7 +125,7 @@ $("#save-view").addEventListener("click", (event) => busy(event.currentTarget, a
   const { view } = draft;
   await api.updateView(view.id, { name: nameInput.value, camera_ids: currentIds(), columns: Number(columnsSelect.value) });
   stopArrange();
-  toast("Görünüm kaydedildi.");
+  toast(t("Görünüm kaydedildi."));
   await deps.done();
 }));
 
@@ -135,11 +136,11 @@ $("#cancel-view").addEventListener("click", async () => {
 
 $("#delete-view").addEventListener("click", (event) => {
   const { view } = draft;
-  if (!confirm(`"${view.name}" görünümü silinsin mi? Kameralar silinmez.`)) return;
+  if (!confirm(t('"{name}" görünümü silinsin mi? Kameralar silinmez.', { name: view.name }))) return;
   busy(event.currentTarget, async () => {
     await api.deleteView(view.id);
     stopArrange();
-    toast("Görünüm silindi.");
+    toast(t("Görünüm silindi."));
     await deps.done(ALL_VIEW);
   });
 });

@@ -1,6 +1,7 @@
 // Kamera ekleme / düzenleme formu. Alanlar sunucunun bildirdiği türlerden (kinds) üretilir.
 
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { $, el, toast } from "./ui.js";
 
 const SECRET_MASK = "********";
@@ -20,7 +21,7 @@ export function setupEditor(availableKinds, afterSave) {
 export function openEditor(camera = null) {
   editing = camera;
   form.reset();
-  $("#editor-title").textContent = camera ? `${camera.name} — düzenle` : "Yeni kamera";
+  $("#editor-title").textContent = camera ? t("{name} — düzenle", { name: camera.name }) : t("Yeni kamera");
   $("#delete-camera").hidden = !camera;
   showMessage();
   form.name.value = camera?.name ?? "";
@@ -35,7 +36,7 @@ function renderFields(kind, values) {
   const advancedRows = rows(true);
   const hasAdvancedValue = fields.some((f) => f.advanced && values[f.key]);
   const advanced = advancedRows.length
-    ? [el("details", { class: "advanced", open: hasAdvancedValue }, el("summary", {}, "Gelişmiş (isteğe bağlı)"), ...advancedRows)]
+    ? [el("details", { class: "advanced", open: hasAdvancedValue }, el("summary", {}, t("Gelişmiş (isteğe bağlı)")), ...advancedRows)]
     : []; // replaceChildren `false`ı metin olarak yazar; boş liste verilmeli
   $("#kind-fields").replaceChildren(...rows(false), ...advanced);
   updateVisibility();
@@ -54,7 +55,7 @@ function fieldRow(field, value) {
       type: field.secret ? "password" : field.type === "number" ? "number" : "text",
       // "new-password": tarayıcı kayıtlı şifreleri bu alanlara kendiliğinden doldurmasın
       autocomplete: field.secret ? "new-password" : "off",
-      placeholder: savedSecret ? "Kayıtlı (değiştirmek için yazın)" : "",
+      placeholder: savedSecret ? t("Kayıtlı (değiştirmek için yazın)") : "",
       value: savedSecret ? "" : value ?? field.default ?? "",
     });
     input.dataset.required = field.required && !savedSecret ? "1" : "";
@@ -102,7 +103,7 @@ $("#test-connection").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   const { kind, settings } = collect();
   button.disabled = true;
-  showMessage("Deneniyor…");
+  showMessage(t("Deneniyor…"));
   try {
     const result = await api.checkDraft({ kind, settings, camera_id: editing?.id ?? null });
     const extra = Object.entries(result.details).map(([k, v]) => `${k}: ${v}`).join(" · ");
@@ -121,7 +122,7 @@ form.addEventListener("submit", async (event) => {
     if (editing) await api.update(editing.id, body);
     else await api.create(body);
     $("#editor").close();
-    toast("Kaydedildi.");
+    toast(t("Kaydedildi."));
     await onSaved();
   } catch (error) {
     showMessage(error.message, false);
@@ -129,11 +130,11 @@ form.addEventListener("submit", async (event) => {
 });
 
 $("#delete-camera").addEventListener("click", async () => {
-  if (!editing || !confirm(`"${editing.name}" silinsin mi?`)) return;
+  if (!editing || !confirm(t('"{name}" silinsin mi?', { name: editing.name }))) return;
   try {
     await api.remove(editing.id);
     $("#editor").close();
-    toast("Silindi.");
+    toast(t("Silindi."));
     await onSaved();
   } catch (error) {
     toast(error.message, false);

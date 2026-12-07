@@ -17,6 +17,7 @@ from app.api import router
 from app.auth import Sessions
 from app.auth_web import AuthGuard, AuthState
 from app.config import PROJECT_DIR, Settings
+from app.i18n import LocaleMiddleware, system_language, translate
 from app.recording_cache import RecordingCache
 from app.repository import CameraRepository, JsonCameraRepository, JsonViewRepository, ViewRepository
 from app.service import CameraService
@@ -25,6 +26,18 @@ from app.views import ViewService
 
 # go2rtc'nin API'si yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panel üzerinden alır (live_proxy).
 GO2RTC_HOST = "127.0.0.1"
+
+
+class FreshStaticFiles(StaticFiles):
+    """Arayüz dosyaları her açılışta sunucuya sorulur (değişmediyse 304 döner, yeniden indirilmez).
+
+    Böylece panel güncellendikten sonra tarayıcı eski JavaScript'i önbellekten kullanmaz.
+    """
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def create_app(
@@ -66,8 +79,9 @@ def create_app(
     app.include_router(auth_web.router)
     app.include_router(live_proxy.router)
     app.include_router(router)
-    app.mount("/", StaticFiles(directory=PROJECT_DIR / "web", html=True), name="web")
+    app.mount("/", FreshStaticFiles(directory=PROJECT_DIR / "web", html=True), name="web")
     app.add_middleware(AuthGuard, auth=auth)  # şifre tanımlıysa giriş yapılmamış istekleri durdurur
+    app.add_middleware(LocaleMiddleware)  # en dışta: koruma katmanının mesajları da çevrilsin
     return app
 
 
@@ -87,10 +101,12 @@ def run() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     settings = Settings()
+    language = system_language(settings.language)
     shown_host = "localhost" if settings.host in ("127.0.0.1", "0.0.0.0") else settings.host
-    print(f"Kamera Paneli: http://{shown_host}:{settings.port}")
+    print(translate(f"Kamera Paneli: http://{shown_host}:{settings.port}", language))
     if settings.host not in ("127.0.0.1", "localhost") and not settings.panel_password_hash:
-        print("UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. sifre-belirle.bat ile şifre koyun.")
+        print(translate("UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. "
+                        "sifre-belirle.bat ile şifre koyun.", language))
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 
 

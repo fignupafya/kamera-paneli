@@ -1,6 +1,7 @@
 // Sayfalar arasında paylaşılan durum: kameralar, görünümler, seçili görünüm, canlı yayın sunucusunun portu.
 
 import { api } from "./api.js";
+import { t } from "./i18n.js";
 import { $ } from "./ui.js";
 
 export const ALL_VIEW = "all";
@@ -39,9 +40,9 @@ export async function loadState() {
 function showServerStatus(status) {
   const banner = $("#banner");
   if (!status.go2rtc_available) {
-    banner.textContent = "Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli baslat.bat ile açın.";
+    banner.textContent = t("Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli baslat.bat ile açın.");
   } else if (!status.go2rtc_running) {
-    banner.textContent = "Canlı görüntü sunucusu (go2rtc) çalışmıyor. Paneli kapatıp yeniden açmayı deneyin.";
+    banner.textContent = t("Canlı görüntü sunucusu (go2rtc) çalışmıyor. Paneli kapatıp yeniden açmayı deneyin.");
   }
   banner.hidden = status.go2rtc_available && status.go2rtc_running;
 }
@@ -49,7 +50,7 @@ function showServerStatus(status) {
 /** Kameranın canlı görüntüsü neden yok: sunucunun bildirdiği sorun ya da eksik bilgi. */
 export const noLiveReason = (camera) =>
   camera.problem
-    ? `Yayın durduruldu: ${camera.problem}`
-    : "Canlı görüntü için bağlantı bilgisi eksik. Düzenle'den tamamlayın.";
+    ? t("Yayın durduruldu: {problem}", { problem: camera.problem })
+    : t("Canlı görüntü için bağlantı bilgisi eksik. Düzenle'den tamamlayın.");
 
 export const cameraHref = (camera) => `#/kamera/${encodeURIComponent(camera.id)}`;

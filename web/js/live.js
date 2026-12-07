@@ -5,6 +5,7 @@
 // 15 saniyede bir yeniden bağlanmaya çalışır; bu kilitlenmeye yol açabileceği için o durumda durdurulur.
 
 import { el } from "./ui.js";
+import { t } from "./i18n.js";
 
 let loading = null;
 
@@ -26,7 +27,7 @@ export function loadPlayer() {
         onconnect() {
           if (this.stopped) return false; // ölümcül hatadan sonra yeniden bağlanma
           const started = super.onconnect();
-          if (started && this.video.paused) this.show("Bağlanıyor…");
+          if (started && this.video.paused) this.show(t("Bağlanıyor…"));
           return started;
         }
 
@@ -40,11 +41,11 @@ export function loadPlayer() {
           if (/\b401\b|unauthori[sz]ed|auth/i.test(error)) {
             this.stopped = true; // yanlış bilgiyle tekrar tekrar bağlanmak kamerayı kilitler
             this.ondisconnect();
-            this.show("Kamera kullanıcı adı/şifreyi kabul etmedi. Bağlantı durduruldu; Düzenle'den bilgileri kontrol edin.", true);
+            this.show(t("Kamera kullanıcı adı/şifreyi kabul etmedi. Bağlantı durduruldu; Düzenle'den bilgileri kontrol edin."), true);
           } else if (/refused|timeout|no route|unreachable|i\/o/i.test(error)) {
-            this.show("Kameraya ulaşılamıyor (kapalı ya da IP değişmiş olabilir). Yeniden deneniyor…", true);
+            this.show(t("Kameraya ulaşılamıyor (kapalı ya da IP değişmiş olabilir). Yeniden deneniyor…"), true);
           } else {
-            this.show(`Görüntü alınamadı: ${error}`, true);
+            this.show(t("Görüntü alınamadı: {error}", { error }), true);
           }
         }
 
@@ -66,7 +67,7 @@ export function loadPlayer() {
  */
 export function createLive(streamName, { controls = false, talk = false } = {}) {
   if (!customElements.get("live-video")) {
-    return el("div", { class: "live-status problem" }, "Canlı görüntü sunucusuna bağlanılamadı.");
+    return el("div", { class: "live-status problem" }, t("Canlı görüntü sunucusuna bağlanılamadı."));
   }
   const player = document.createElement("live-video");
   player.className = "live";

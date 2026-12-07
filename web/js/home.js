@@ -3,6 +3,7 @@
 import { api } from "./api.js";
 import { isArranging, setupArrange, startArrange, stopArrange } from "./arrange.js";
 import { openEditor } from "./editor.js";
+import { t } from "./i18n.js";
 import { fillIcons } from "./icons.js";
 import { createLive } from "./live.js";
 import { ALL_VIEW, cameraHref, camerasOf, currentView, loadState, noLiveReason, selectView, state } from "./state.js";
@@ -53,9 +54,9 @@ function showEmpty(view, count) {
   empty.hidden = count > 0;
   if (count > 0) return;
   empty.replaceChildren(...(state.cameras.length === 0
-    ? [el("p", {}, "Henüz kamera eklenmedi."), el("button", { class: "btn primary", onclick: () => openEditor() }, "Kamera ekle")]
-    : [el("p", {}, `"${view.name}" görünümünde kamera yok.`),
-       el("button", { class: "btn", onclick: () => startArrange(view) }, "Kamera seç")]));
+    ? [el("p", {}, t("Henüz kamera eklenmedi.")), el("button", { class: "btn primary", onclick: () => openEditor() }, t("Kamera ekle"))]
+    : [el("p", {}, t('"{name}" görünümünde kamera yok.', { name: view.name })),
+       el("button", { class: "btn", onclick: () => startArrange(view) }, t("Kamera seç"))]));
 }
 
 export function makeTile(camera) {
@@ -65,7 +66,7 @@ export function makeTile(camera) {
   const stream = camera.streams.sd ?? camera.streams.hd;
   node.querySelector(".tile-name").textContent = camera.name;
   node.querySelector(".tile-hit").href = cameraHref(camera);
-  node.querySelector(".tile-hit").setAttribute("aria-label", `${camera.name} kamerasını aç`);
+  node.querySelector(".tile-hit").setAttribute("aria-label", t("{name} kamerasını aç", { name: camera.name }));
   if (stream) {
     node.querySelector(".tile-media").prepend(createLive(stream));
   } else {
@@ -96,8 +97,8 @@ $("#new-view").addEventListener("click", (event) => busy(event.currentTarget, as
 
 function newViewName() {
   const names = new Set(state.views.map((v) => v.name));
-  let name = "Yeni görünüm";
-  for (let n = 2; names.has(name); n++) name = `Yeni görünüm ${n}`;
+  let name = t("Yeni görünüm");
+  for (let n = 2; names.has(name); n++) name = t("Yeni görünüm {n}", { n });
   return name;
 }
 
