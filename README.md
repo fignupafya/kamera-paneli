@@ -1,4 +1,4 @@
-# Kamera Paneli
+# <img src="docs/logo.png" width="36" alt="" align="top"> Kamera Paneli
 
 **Türkçe** · [English](README.en.md)
 
@@ -34,10 +34,10 @@ Gerekenler: Windows, [Python 3.11+](https://www.python.org/downloads/).
 ```powershell
 git clone https://github.com/fignupafya/kamera-paneli.git
 cd kamera-paneli
-.\baslat.bat
+.\start.bat
 ```
 
-`baslat.bat` ilk açılışta gerekenleri kendisi kurar (birkaç dakika sürer) ve paneli **http://localhost:8080** adresinde açar:
+`start.bat` ilk açılışta gerekenleri kendisi kurar (birkaç dakika sürer) ve paneli **http://localhost:8080** adresinde açar:
 
 | Ne | Nereye | Neden |
 |---|---|---|
@@ -47,18 +47,20 @@ cd kamera-paneli
 
 Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez.
 
-Panel **arka planda** çalışır: pencere açık kalmaz, saatin yanında bir kamera simgesi belirir. Simgeye tıklayınca panel açılır; sağ tıklayınca **Yeniden başlat**, **Log dosyaları** ve **Paneli kapat** seçenekleri gelir. Panel beklenmedik şekilde kapanırsa simge bunu bildirir ve paneli yeniden açar. (Paneli eskisi gibi bir pencerede çalıştırmak için: `baslat.bat -Console`.)
+İlk açılışta Başlat menüsüne ve masaüstüne panel simgeli bir **Kamera Paneli** kısayolu eklenir; sonraki açılışlarda onu kullanabilirsiniz. (Masaüstündeki kısayolu silerseniz yeniden eklenmez.) Projeyi güncelledikten sonra (`git pull`) bir kez `start.bat` ile açın; yeni paketler varsa o kurar.
+
+Panel **arka planda** çalışır: pencere açık kalmaz, saatin yanında bir kamera simgesi belirir. Simgeye tıklayınca panel açılır; sağ tıklayınca **Yeniden başlat**, **Log dosyaları** ve **Paneli kapat** seçenekleri gelir. Panel beklenmedik şekilde kapanırsa simge bunu bildirir ve paneli yeniden açar. (Paneli eskisi gibi bir pencerede çalıştırmak için: `start.bat -Console`.)
 
 ### Ayarlar
 
-Şifre, telefondan erişim, port ve otomatik başlatma panelin içinden ayarlanır: üst çubuktaki **ayar simgesine** (kaydırıcılar) tıklayın. Değişiklikler hemen uygulanır; bat dosyası çalıştırmak ya da `.env` düzenlemek gerekmez.
+Şifre, telefondan erişim, port ve otomatik başlatma panelin içinden ayarlanır: üst çubuktaki **ayar simgesine** (kaydırıcılar) tıklayın. Değişiklikler hemen uygulanır; `.env` düzenlemek gerekmez.
 
 - **Panel şifresi:** şifre koyun, değiştirin ya da kaldırın (en az 8 karakter). Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Şifreyi değiştirmek için mevcut şifre sorulur.
 - **Ağ:** "Telefondan ve diğer cihazlardan erişim" açılınca panel ev ağına açılır ve bilgisayarın adresi (ör. `http://192.168.1.20:8080`) gösterilir. Bu seçenek için şifre gerekir. Port da buradan değişir; panel kendini yeni portta yeniden başlatır ve sayfa oraya taşınır.
 - **Otomatik başlatma:**
-  - *Kapalı:* paneli siz açarsınız (`baslat.bat`).
+  - *Kapalı:* paneli siz açarsınız (`start.bat` ya da kısayol).
   - *Oturum açınca:* Windows'a girince saat yanındaki simgeyle arka planda başlar. Yönetici izni gerekmez.
-  - *Bilgisayar açılınca:* kimse oturum açmasa da arka planda başlar (ev sunucusu için). Bu modda simge yoktur.
+  - *Bilgisayar açılınca:* kimse oturum açmasa da arka planda başlar (ev sunucusu için). Oturum açınca saatin yanındaki simge yine çıkar ama kendi panelini açmaz, arkadaki panele bağlanır: paneli açar, çalışıp çalışmadığını gösterir. Port arka plandayken değişir ve Güvenlik Duvarı yeni portu geçirmezse simge bunu bildirir; sağ tıklayıp **Ağ erişimine izin ver** ile düzeltilir.
 
 **Yönetici izni yalnızca gerektiği an istenir.** Panel normal kullanıcı yetkisiyle çalışır. Windows yalnızca iki işte onay ister: "bilgisayar açılınca" görevini ilk kez kurarken ve ağ erişimi için Güvenlik Duvarı'nda port açarken. Onay yalnızca o tek işlem için kullanılır, işlem bitince yetki bırakılır. Kural zaten varsa hiç sorulmaz. Güvenlik Duvarı kuralları yalnızca **özel** ağlar içindir.
 
@@ -70,16 +72,15 @@ Ayarları yalnızca o bilgisayardan ya da şifreyle giriş yapmış biri değiş
 - "Beni hatırla" işaretlenirse oturum 30 gün sürer; işaretlenmezse tarayıcı kapanınca biter.
 - Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
 - Şifre değişince diğer bütün oturumlar kapanır.
+- **Şifreyi unuttuysanız:** paneli **çalıştığı bilgisayarda** açın; giriş ekranında **Şifremi unuttum** çıkar ve yeni şifre belirlenir. Bu seçenek başka cihazlarda (ve Tailscale gibi bir vekil üzerinden gelen bağlantılarda) görünmez ve çalışmaz. O bilgisayarı kullanan biri `.env` dosyasını zaten değiştirebileceği için bu ek bir yetki vermez.
 
 <img src="docs/screenshots/7-giris.png" width="640" alt="Giriş ekranı">
 
-#### Bat dosyaları (yedek yol)
+#### Diğer
 
-Ayarlar penceresine ulaşılamadığında işe yarar:
-
-- **Şifreyi unuttuysanız:** `sifre-belirle.bat` ile yeni şifre belirleyin (`--kapat` ile kaldırın).
-- **Bilgisayar açılınca başlatmayı tamamen kaldırmak:** `otomatik-baslat.bat --kapat` (görevi ve Güvenlik Duvarı kurallarını siler). Durum: `otomatik-baslat.bat --durum`.
-- Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`
+- **Kaldırmak:** `uninstall.bat` panelin Windows'a eklediği her şeyi siler: "bilgisayar açılınca" görevi, Güvenlik Duvarı kuralları, kısayollar. Bir kez yönetici onayı ister. Kameralarınız ve ayarlarınız kalır; her şeyi silmek için ardından klasörü silin.
+- Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`. Panelin her açılışında baştan yazılır.
+- İzlenen SD kart kayıtları önbellekte en çok 5 GB yer kaplar, eskiler silinir (`.env` içinde `RECORDING_CACHE_MAX_GB`).
 - "Bilgisayar açılınca" modu için proje klasörünü Google Drive'ın sanal sürücüsü (G:) gibi oturum açılınca bağlanan bir yere değil, `C:\kamera-paneli` gibi normal bir klasöre koyun.
 
 ## Kamera ekleme

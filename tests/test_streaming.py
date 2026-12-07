@@ -52,3 +52,11 @@ def test_apply_without_binary_writes_config_and_is_not_running(tmp_path):
     server.apply({"kamera-1": "rtsp://h/x"})
     assert (tmp_path / "go2rtc.yaml").exists()
     assert server.available is False and server.running is False
+
+
+def test_apply_after_stop_does_nothing(tmp_path):
+    # Panel kapanırken arka planda biten bir doğrulama go2rtc'yi yeniden açmamalı
+    server = make_server(tmp_path, 1984)
+    server.stop()
+    server.apply({"kamera-1": "rtsp://h/x"})
+    assert not (tmp_path / "go2rtc.yaml").exists()

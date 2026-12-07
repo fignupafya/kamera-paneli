@@ -19,21 +19,13 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.auth import COOKIE_NAME, SESSION_SECONDS, Sessions, _set_env_value, hash_password, verify_password
-from app.auth_web import AuthState, _cookie
+from app.auth import COOKIE_NAME, SESSION_SECONDS, _set_env_value, verify_password
+from app.auth_web import MIN_PASSWORD, AuthState, _cookie, is_local, issue_cookie, replace_password
 from app.system import AUTOSTART_MODES, SystemActionError, SystemIntegration
 
 router = APIRouter(prefix="/api/settings")
 
-MIN_PASSWORD = 8
 RESERVED_PORTS = {1984, 8554, 8555}  # go2rtc
-
-
-def is_local(request: Request) -> bool:
-    """İstek bu bilgisayardan mı geliyor? (Vekil sunucudan geçen istekler sayılmaz.)"""
-    host = request.client.host if request.client else ""
-    forwarded = any(h in request.headers for h in ("x-forwarded-for", "forwarded", "tailscale-user-login"))
-    return host in ("127.0.0.1", "::1", "localhost", "testclient") and not forwarded
 
 
 def _auth(request: Request) -> AuthState:
@@ -95,20 +87,13 @@ class PasswordOffIn(BaseModel):
 @router.post("/password")
 def set_password(body: PasswordIn, request: Request) -> JSONResponse:
     _require_editor(request)
-    auth, settings = _auth(request), request.app.state.settings
+    auth = _auth(request)
     if auth.enabled:
         _check_current_password(request, body.current)
-    if len(body.new) < MIN_PASSWORD:
-        raise HTTPException(400, f"Şifre en az {MIN_PASSWORD} karakter olmalı.")
     remember = _remaining_session(request) > SESSION_SECONDS  # "beni hatırla" ile girilmişse öyle kalsın
-    new_hash = hash_password(body.new)
-    _set_env_value(settings.env_file, "PANEL_PASSWORD_HASH", new_hash)
-    auth.password_hash = new_hash  # hemen geçerli; eski oturumların hepsi kapanır
-    auth.sessions = Sessions(new_hash, settings.session_secret_file)
-    token, max_age = auth.sessions.issue(remember)
+    replace_password(request, auth, body.new)  # hemen geçerli; eski oturumların hepsi kapanır
     response = JSONResponse({"ok": True, "message": "Şifre kaydedildi. Diğer cihazlardaki oturumlar kapandı."})
-    response.set_cookie(COOKIE_NAME, token, max_age=max_age, httponly=True, samesite="strict",
-                        secure=request.url.scheme == "https", path="/")
+    issue_cookie(response, request, auth, remember)
     return response
 
 

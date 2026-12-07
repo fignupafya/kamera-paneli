@@ -54,6 +54,21 @@ def test_login_limiter_backs_off_and_resets():
     assert limiter.wait_seconds("1.2.3.4") == 0
 
 
+def test_login_limiter_forgets_old_failures(monkeypatch):
+    now = [1_000_000.0]
+    monkeypatch.setattr("app.auth.time.time", lambda: now[0])
+    limiter = LoginLimiter(free=3, base_delay=30, forget_after=3600)
+    for address in ("1.2.3.4", "1.2.3.4", "9.9.9.9"):
+        limiter.failed(address)
+        now[0] += 7200  # yanlış denemeler zamana yayılmış
+    limiter.failed("1.2.3.4")
+    assert limiter.wait_seconds("1.2.3.4") == 0  # eski denemeler sayılmadı: kilit yok
+    assert set(limiter._by_address) == {"1.2.3.4"}  # süresi geçen kayıtlar silindi
+    limiter.failed("1.2.3.4")
+    limiter.failed("1.2.3.4")
+    assert limiter.wait_seconds("1.2.3.4") > 0  # art arda denemeler yine kilitler
+
+
 def test_set_env_value_replaces_and_quotes(tmp_path):
     env = tmp_path / ".env"
     env.write_text("PORT=8080\nPANEL_PASSWORD_HASH='eski'\n", encoding="utf-8")
@@ -73,12 +88,12 @@ def secured(tmp_path, repository, streams, view_repository):
 
 
 def test_without_password_everything_is_open(client):
-    assert client.get("/api/auth/status").json() == {"enabled": False, "authenticated": True}
+    assert client.get("/api/auth/status").json() == {"enabled": False, "authenticated": True, "can_reset": False}
     assert client.get("/api/cameras").status_code == 200
 
 
 def test_with_password_nothing_answers_before_login(secured):
-    assert secured.get("/api/auth/status").json() == {"enabled": True, "authenticated": False}
+    assert secured.get("/api/auth/status").json() == {"enabled": True, "authenticated": False, "can_reset": True}
     for path in ("/api/cameras", "/api/views", "/api/status", "/api/kinds", "/api/live/video-rtc.js"):
         response = secured.get(path)
         assert response.status_code == 401, path
@@ -139,3 +154,17 @@ def test_live_socket_only_serves_known_streams_and_same_origin(client):
         with client.websocket_connect("/api/live/ws?src=x", headers={"origin": "http://kotu-site.example"}):
             pass
     assert closed.value.code == 4403
+
+
+def test_forgotten_password_is_reset_only_on_the_panel_computer(secured):
+    # Başka cihazdan / vekil sunucudan (ör. Tailscale) gelen istek sıfırlayamaz ve seçeneği görmez
+    remote = {"X-Forwarded-For": "100.64.0.5"}
+    assert secured.get("/api/auth/status", headers=remote).json()["can_reset"] is False
+    assert secured.post("/api/auth/reset", json={"new": "yepyeni-sifre-1"}, headers=remote).status_code == 403
+    assert secured.post("/api/auth/reset", json={"new": "kisa"}).status_code == 400
+    # Panelin bilgisayarından: yeni şifre hemen geçerli, oturum açılır, eski şifre artık çalışmaz
+    response = secured.post("/api/auth/reset", json={"new": "yepyeni-sifre-1"})
+    assert response.status_code == 200 and secured.get("/api/cameras").status_code == 200
+    secured.cookies.clear()
+    assert secured.post("/api/auth/login", json={"password": PASSWORD}).status_code == 401
+    assert secured.post("/api/auth/login", json={"password": "yepyeni-sifre-1"}).status_code == 200

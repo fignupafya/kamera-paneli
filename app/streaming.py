@@ -46,6 +46,8 @@ class Go2rtcServer:
         self._webrtc_port = webrtc_port
         self._process: subprocess.Popen | None = None
         self._lock = threading.Lock()
+        # stop() sonrası (panel kapanırken) arka planda biten bir doğrulama go2rtc'yi yeniden açmasın
+        self._stopped = False
 
     @property
     def available(self) -> bool:
@@ -75,12 +77,14 @@ class Go2rtcServer:
             "api": {"listen": f"{self._listen_host}:{self._api_port}", "origin": "*"},
             "rtsp": {"listen": f"127.0.0.1:{RTSP_RESTREAM_PORT}"},  # yeniden yayın yalnızca bu bilgisayara açık
             "webrtc": {"listen": f":{self._webrtc_port}"},
-            "log": {"level": "info"},
+            "log": {"level": "warn"},  # panel.log şişmesin; yalnızca uyarı ve hatalar
             "streams": streams,
         }
 
     def apply(self, streams: dict[str, str]) -> None:
         with self._lock:
+            if self._stopped:
+                return
             self._stop_locked()  # önce eskisi kapansın ki portu boşalsın
             if self.available:
                 self._api_port = self._pick_api_port()
@@ -99,6 +103,7 @@ class Go2rtcServer:
 
     def stop(self) -> None:
         with self._lock:
+            self._stopped = True
             self._stop_locked()
 
     def _pick_api_port(self) -> int:

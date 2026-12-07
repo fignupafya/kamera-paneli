@@ -5,7 +5,7 @@
 # Then starts the panel in the background with an icon in the notification area (next to the clock) and
 # opens it in the browser. Right-click the icon to open, restart or quit the panel.
 #   -Console    : old behaviour, panel runs in this window (close the window to stop it)
-#   -Background : no browser, output goes to %LOCALAPPDATA%\kamera-paneli\logs (used by otomatik-baslat.bat)
+#   -Background : no browser, output goes to %LOCALAPPDATA%\kamera-paneli\logs (used by the "when the computer starts" task)
 # (Messages are ASCII on purpose: Windows PowerShell 5.1 misreads UTF-8 scripts without a BOM.)
 
 param([switch]$Background, [switch]$Console, [string]$LocalAppData)
@@ -74,6 +74,25 @@ if ($Background) {
 if (-not $Console) {
     # Tray icon (pythonw: no window). It opens the browser itself, or just the browser if the panel already runs.
     $pythonw = Join-Path $venv 'Scripts\pythonw.exe'
+    # Shortcuts with the panel's icon (a .bat file cannot have one): Start menu always (kept up to date),
+    # desktop only the first time (if the user deletes it, it stays deleted).
+    function New-PanelShortcut([string]$path) {
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        $shortcut.TargetPath = $pythonw
+        $shortcut.Arguments = '-m app.tray'
+        $shortcut.WorkingDirectory = $projectDir
+        $shortcut.IconLocation = (Join-Path $projectDir 'web\favicon.ico')
+        $shortcut.Description = 'Kamera Paneli'
+        $shortcut.Save()
+    }
+    try {
+        New-PanelShortcut (Join-Path ([Environment]::GetFolderPath('Programs')) 'Kamera Paneli.lnk')
+        $desktopDone = Join-Path $localDir 'desktop-shortcut-created'
+        if (-not (Test-Path $desktopDone)) {
+            New-PanelShortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Kamera Paneli.lnk')
+            Set-Content $desktopDone 'The desktop shortcut was created once; it is not recreated if deleted.'
+        }
+    } catch { Write-Warning "Could not create shortcuts: $($_.Exception.Message)" }
     Start-Process $pythonw -ArgumentList '-m', 'app.tray' -WorkingDirectory $projectDir
     Write-Host "Camera panel is starting in the background: look for the camera icon next to the clock."
     exit 0

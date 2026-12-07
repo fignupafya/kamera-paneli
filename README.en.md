@@ -1,4 +1,4 @@
-# Camera Panel
+# <img src="docs/logo.png" width="36" alt="" align="top"> Camera Panel
 
 [Türkçe](README.md) · **English**
 
@@ -34,10 +34,10 @@ Requirements: Windows, [Python 3.11+](https://www.python.org/downloads/).
 ```powershell
 git clone https://github.com/fignupafya/kamera-paneli.git
 cd kamera-paneli
-.\baslat.bat
+.\start.bat
 ```
 
-On first start `baslat.bat` installs what it needs (takes a few minutes) and opens the panel at **http://localhost:8080**:
+On first start `start.bat` installs what it needs (takes a few minutes) and opens the panel at **http://localhost:8080**:
 
 | What | Where | Why |
 |---|---|---|
@@ -47,20 +47,22 @@ On first start `baslat.bat` installs what it needs (takes a few minutes) and ope
 
 The programs are installed outside the project folder, so large files are not synced even if the folder lives in Dropbox/Drive.
 
-The panel runs **in the background**: no window stays open and a camera icon appears next to the clock. Click the icon to open the panel; right-click for **Restart**, **Log files** and **Quit panel**. If the panel stops unexpectedly, the icon tells you and starts it again. (To run the panel in a window as before: `baslat.bat -Console`.)
+The first start also adds a **Kamera Paneli** shortcut with the panel's icon to the Start menu and the desktop; use it from then on. (If you delete the desktop shortcut, it is not added again.) After updating the project (`git pull`), start it once with `start.bat`; it installs new packages if there are any.
 
-**Console language:** the startup window and `sifre-belirle.bat` follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `.env` to choose it yourself.
+The panel runs **in the background**: no window stays open and a camera icon appears next to the clock. Click the icon to open the panel; right-click for **Restart**, **Log files** and **Quit panel**. If the panel stops unexpectedly, the icon tells you and starts it again. (To run the panel in a window as before: `start.bat -Console`.)
+
+**Console language:** the startup window and the tray icon follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `.env` to choose it yourself.
 
 ### Settings
 
-Password, phone access, port and autostart are set inside the panel: click the **settings icon** (sliders) in the top bar. Changes apply right away; no bat files or `.env` editing needed.
+Password, phone access, port and autostart are set inside the panel: click the **settings icon** (sliders) in the top bar. Changes apply right away; no `.env` editing needed.
 
 - **Panel password:** set, change or remove it (at least 8 characters). It is not written to `.env` as plain text but as a PBKDF2 hash. Changing it asks for the current password.
 - **Network:** turning on "Access from phones and other devices" opens the panel to your home network and shows the computer's address (e.g. `http://192.168.1.20:8080`). This needs a password. The port is changed here too; the panel restarts itself on the new port and the page moves there.
 - **Start automatically:**
-  - *Off:* you start the panel yourself (`baslat.bat`).
+  - *Off:* you start the panel yourself (`start.bat` or the shortcut).
   - *When I sign in:* starts in the background with the icon next to the clock when you sign in to Windows. No administrator rights needed.
-  - *When the computer starts:* starts in the background even if nobody signs in (for a home server). There is no tray icon in this mode.
+  - *When the computer starts:* starts in the background even if nobody signs in (for a home server). When you sign in, the tray icon still appears, but instead of starting its own panel it attaches to the background one: it opens the panel and shows whether it is running. If the port changes while the panel runs in the background and Windows Firewall does not allow the new port, the icon tells you; right-click it and choose **Allow network access**.
 
 **Administrator approval is asked only when needed.** The panel runs with normal user rights. Windows asks for approval for just two things: setting up the "when the computer starts" task the first time, and opening the port in Windows Firewall for network access. The approval is used for that one step only and dropped when it ends. If the rule already exists, nothing is asked. Firewall rules apply to **private** networks only.
 
@@ -72,16 +74,15 @@ With a password set:
 - With "Remember me" the session lasts 30 days; otherwise it ends when the browser closes.
 - After repeated wrong attempts the wait doubles each time (30 s, 1 min, 2 min … at most 15 min).
 - Changing the password signs out every other session.
+- **Forgot the password:** open the panel **on the computer it runs on**; the sign-in screen shows **Forgot password** and you set a new one. This option does not appear or work on other devices (or through a proxy such as Tailscale). Anyone using that computer could edit `.env` anyway, so it grants no extra access.
 
 <img src="docs/screenshots/en/7-giris.png" width="640" alt="Sign-in screen">
 
-#### Bat files (fallback)
+#### Other
 
-Useful when you cannot reach the Settings window:
-
-- **Forgot the password:** set a new one with `sifre-belirle.bat` (`--off` removes it).
-- **Fully remove start-at-boot:** `otomatik-baslat.bat --off` (deletes the task and the firewall rules). Status: `otomatik-baslat.bat --status`.
-- Logs: `%LOCALAPPDATA%\kamera-paneli\logs`
+- **Uninstall:** `uninstall.bat` removes everything the panel added to Windows: the "when the computer starts" task, the firewall rules and the shortcuts. It asks for administrator approval once. Your cameras and settings are kept; delete the folder afterwards to remove everything.
+- Logs: `%LOCALAPPDATA%\kamera-paneli\logs`, rewritten each time the panel starts.
+- Recordings you watch from the SD card are cached up to 5 GB; older ones are deleted (`RECORDING_CACHE_MAX_GB` in `.env`).
 - For "when the computer starts", keep the project in a normal folder such as `C:\kamera-paneli`, not in a place that is only mounted after sign-in (like Google Drive's virtual G: drive).
 
 ## Adding cameras

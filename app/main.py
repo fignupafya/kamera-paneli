@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import sys
@@ -72,6 +73,10 @@ def create_app(
         watcher = asyncio.create_task(_watch(service, settings.revalidate_interval))
         yield
         watcher.cancel()
+        # İptal tamamlansın diye görev beklenir. İş parçacığında süren bir sync_streams yine de sonradan
+        # bitebilir; go2rtc'yi yeniden açmasın diye Go2rtcServer stop() sonrası apply()'ı yok sayar.
+        with contextlib.suppress(asyncio.CancelledError):
+            await watcher
         streams.stop()
 
     app = FastAPI(title="Kamera Paneli", lifespan=lifespan)
@@ -79,7 +84,8 @@ def create_app(
     app.state.streams = streams
     app.state.service = service
     app.state.views = ViewService(views, repository)
-    app.state.recording_cache = RecordingCache(settings.cache_dir / "recordings")
+    app.state.recording_cache = RecordingCache(settings.cache_dir / "recordings",
+                                               max_bytes=settings.recording_cache_max_bytes)
     app.state.auth = auth
     app.state.system = system or SystemIntegration(settings)
     app.state.restart_requested = False
@@ -123,7 +129,7 @@ def run() -> None:
         app = create_app(settings)
         # açık canlı görüntü bağlantıları kapanmayı bekletmesin
         server = uvicorn.Server(uvicorn.Config(app, host=settings.host, port=settings.port,
-                                               timeout_graceful_shutdown=3))
+                                               timeout_graceful_shutdown=3, access_log=False))
 
         def restart(app=app, server=server):
             app.state.restart_requested = True

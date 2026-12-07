@@ -40,3 +40,23 @@ def test_tray_quits_when_the_panel_hands_over_to_the_boot_task(tmp_path):
 
 def test_panel_answers_is_false_when_nothing_listens():
     assert panel_answers(9, timeout=0.2) is False
+
+
+def test_icon_attached_to_background_panel_offers_firewall_permission(tmp_path, monkeypatch):
+    # "Bilgisayar açılınca" modunda simge kendi panelini açmaz; ağ erişimi açık ama güvenlik duvarı
+    # bu portu geçirmiyorsa (ör. port arka plandayken değişti) bunu bildirip izin seçeneğini açar.
+    from app.config import Settings
+
+    (tmp_path / ".env").write_text("PORT='5252'\nHOST='0.0.0.0'\n")
+    app = TrayApp(Settings(env_file=tmp_path / ".env"))
+    app.attached = True
+    notes = []
+    monkeypatch.setattr(app, "_notify", notes.append)
+    monkeypatch.setattr(app.system, "firewall_allows", lambda port: port != 5252)
+    app.check_background_panel()
+    assert app.firewall_missing and len(notes) == 1
+    app.check_background_panel()  # aynı uyarı tekrar tekrar gösterilmez
+    assert len(notes) == 1
+    (tmp_path / ".env").write_text("PORT='5252'\nHOST='127.0.0.1'\n")  # ağ erişimi kapalıysa sorun yok
+    app.check_background_panel()
+    assert not app.firewall_missing

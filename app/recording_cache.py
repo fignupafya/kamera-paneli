@@ -2,7 +2,8 @@
 
 Kameranın hafızasındaki bir kayıt ilk izlendiğinde indirilir, tarayıcıya uygun hale getirilir
 (app/media.py) ve buraya konur; tekrar izlenince yeniden indirilmez. İstenirse ayrıca her tarayıcıda
-çalışan "uyumlu" (720p) kopyası üretilir. Klasör en fazla `keep` dosya tutar, eskileri silinir.
+çalışan "uyumlu" (720p) kopyası üretilir. Klasör en fazla `keep` dosya ve `max_bytes` bayt tutar;
+sınır aşılınca en eskiler silinir.
 """
 
 from __future__ import annotations
@@ -22,11 +23,12 @@ _FORMAT_VERSION = "v2"  # dosyaların hazırlanış biçimi değişirse eski ön
 
 
 class RecordingCache:
-    def __init__(self, directory: Path, keep: int = 40,
+    def __init__(self, directory: Path, keep: int = 40, max_bytes: int = 5 * 1024**3,
                  web_ready: Callable[[Path, Path], None] = media.web_ready,
                  compatible: Callable[[Path, Path], None] = media.compatible):
         self._dir = directory
         self._keep = keep
+        self._max_bytes = max_bytes
         self._web_ready = web_ready
         self._compatible = compatible
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
@@ -47,15 +49,38 @@ class RecordingCache:
                 finally:
                     raw.unlink(missing_ok=True)
             if variant == ORIGINAL:
-                self._prune()
+                self._prune(keep_file=original)
                 return original
             converted = self.path_for(camera_id, recording, COMPATIBLE)
             if not converted.is_file():
                 await asyncio.to_thread(self._compatible, original, converted)
-            self._prune()
+            self._prune(keep_file=converted)
             return converted
 
-    def _prune(self) -> None:
-        files = sorted(self._dir.glob("*/*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for old in files[self._keep:]:
-            old.unlink(missing_ok=True)
+    def _prune(self, keep_file: Path) -> None:
+        """Dosya sayısı ve toplam boyut sınırın altına inene dek en eskileri siler.
+
+        Az önce hazırlanan dosyaya ve başka bir kamera için hâlâ yazılan ara dosyalara (.raw/.tmp)
+        dokunulmaz. Tarayıcıya gönderilmekte olan bir dosya Windows'ta silinemez; o zaman atlanır.
+        """
+        files: list[tuple[float, int, Path]] = []
+        for path in self._dir.glob("*/*.mp4"):
+            if path.stem.endswith((".raw", ".tmp")):
+                continue
+            try:
+                info = path.stat()
+            except OSError:  # bu arada silinmiş olabilir
+                continue
+            files.append((info.st_mtime, info.st_size, path))
+        files.sort(key=lambda item: item[0])  # en eski başta
+        count, total = len(files), sum(size for _, size, _ in files)
+        for _, size, path in files:
+            if count <= self._keep and total <= self._max_bytes:
+                break
+            if path == keep_file:
+                continue
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue
+            count, total = count - 1, total - size

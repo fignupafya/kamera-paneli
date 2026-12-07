@@ -1,12 +1,22 @@
 from __future__ import annotations
 
-import pytest
-from fastapi.testclient import TestClient
+import os
+import tempfile
+from pathlib import Path
 
-from app.main import create_app
-from app.repository import JsonCameraRepository, JsonViewRepository
-from app.service import CameraService
-from app.views import ViewService
+# Testler kullanıcının gerçek .env dosyasını (şifre, port) okumasın ve ona yazmasın: uygulama
+# içe aktarılmadan önce boş bir geçici dosyaya yönlendirilir.
+os.environ["ENV_FILE"] = str(Path(tempfile.mkdtemp(prefix="kamera-paneli-test-")) / ".env")
+for _key in ("PANEL_PASSWORD_HASH", "HOST", "PORT", "PANEL_LANG"):
+    os.environ.pop(_key, None)
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import create_app  # noqa: E402
+from app.repository import JsonCameraRepository, JsonViewRepository  # noqa: E402
+from app.service import CameraService  # noqa: E402
+from app.views import ViewService  # noqa: E402
 
 
 class FakeStreamServer:

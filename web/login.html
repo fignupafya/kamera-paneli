@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Giriş · Kameralar</title>
+  <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="login-page">
@@ -21,6 +22,23 @@
       <label class="remember"><input id="remember" type="checkbox"> Bu cihazda beni hatırla (30 gün)</label>
       <p id="login-message" class="message fail" hidden></p>
       <button class="btn primary login-submit" type="submit">Giriş yap</button>
+      <button id="forgot" class="link-button" type="button" hidden>Şifremi unuttum</button>
+    </form>
+    <form id="reset-form" class="login-card" hidden>
+      <div class="login-head">
+        <span class="login-mark" data-icon="lock"></span>
+        <h1>Yeni şifre</h1>
+        <p class="muted">Panelin çalıştığı bu bilgisayardan yeni bir şifre belirleyebilirsiniz. Diğer cihazlardaki oturumlar kapanır.</p>
+      </div>
+      <label class="field">Yeni şifre (en az 8 karakter)
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label class="field">Yeni şifre (tekrar)
+        <input id="new-password-2" type="password" autocomplete="new-password" minlength="8" required>
+      </label>
+      <p id="reset-message" class="message fail" hidden></p>
+      <button class="btn primary login-submit" type="submit">Şifreyi kaydet</button>
+      <button id="back-to-login" class="link-button" type="button">Girişe dön</button>
     </form>
   </main>
   <script type="module" src="js/login.js"></script>

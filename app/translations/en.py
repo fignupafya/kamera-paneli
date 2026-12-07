@@ -164,8 +164,8 @@ EN: dict[str, str] = {
     "Kayıt indirilemedi (kamera veri göndermedi).": "The recording could not be downloaded (the camera sent no data).",
     "Kayıt izlemek için ffmpeg gerekli. scripts\\install-tools.ps1 ile kurun.":
         "ffmpeg is required to play recordings. Install it with scripts\\install-tools.ps1.",
-    "Kayıt izlemek için ffmpeg gerekli. Paneli baslat.bat ile açın (kendisi kurar).":
-        "ffmpeg is required to play recordings. Start the panel with baslat.bat (it installs it).",
+    "Kayıt izlemek için ffmpeg gerekli. Paneli start.bat ile açın (kendisi kurar).":
+        "ffmpeg is required to play recordings. Start the panel with start.bat (it installs it).",
     "Kayıt dönüştürülemedi: {detail}": "The recording could not be converted: {detail}",
 
     # ------------------------------------------------------------ ONVIF
@@ -200,14 +200,23 @@ EN: dict[str, str] = {
     "Yeniden başlat": "Restart",
     "Log dosyaları": "Log files",
     "Paneli kapat": "Quit panel",
-    "UYARI: Panel ağdaki diğer cihazlara açık ama şifre tanımlı değil. sifre-belirle.bat ile şifre koyun.":
-        "WARNING: The panel is open to other devices on the network but has no password. Set one with sifre-belirle.bat.",
+    "Kamera Paneli: arka planda çalışıyor": "Camera Panel: running in the background",
+    "Kamera Paneli: arka plandaki panel yanıt vermiyor": "Camera Panel: the background panel is not answering",
+    "Diğer cihazlar panele bağlanamaz: güvenlik duvarı bu portu geçirmiyor. "
+    "Simgeye sağ tıklayıp \"Ağ erişimine izin ver\"i seçin.":
+        "Other devices cannot reach the panel: Windows Firewall does not allow this port. "
+        "Right-click the icon and choose \"Allow network access\".",
+    "Ağ erişimine izin ver": "Allow network access",
+    "Simgeyi gizle": "Hide icon",
     "Panel için yeni şifre belirleyin (en az 8 karakter). Yazarken ekranda görünmez.":
         "Choose a new password for the panel (at least 8 characters). It is not shown while you type.",
     "Şifre: ": "Password: ",
     "Şifre (tekrar): ": "Password (again): ",
     "Şifre en az 8 karakter olmalı.": "The password must be at least 8 characters.",
     "Şifreler aynı değil.": "The passwords do not match.",
+    "Panel şifresi tanımlı değil.": "No panel password is set.",
+    "Şifre yalnızca panelin çalıştığı bilgisayardan sıfırlanabilir.":
+        "The password can only be reset on the computer the panel runs on.",
     "Şifre kaydedildi ({path}). Değişikliğin geçmesi için paneli yeniden başlatın; açık bütün oturumlar kapanır.":
         "Password saved ({path}). Restart the panel for it to take effect; all open sessions will be logged out.",
     "Panel şifresi kaldırıldı. Panel artık şifresiz açılır (yeniden başlatınca).":

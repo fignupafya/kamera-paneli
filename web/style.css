@@ -90,6 +90,8 @@ input:focus, select:focus, .btn:focus-visible, .icon-btn:focus-visible, .pill:fo
 .remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .remember input { height: auto; accent-color: var(--accent); }
 .login-submit { justify-content: center; height: 38px; }
+.link-button { align-self: center; background: none; border: 0; padding: 2px; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.link-button:hover { color: var(--text); text-decoration: underline; }
 .banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: var(--radius-sm); background: #33280f; color: #f0c674; }
 
 /* ------------------------------------------------------------------ ana sayfa: ızgara */

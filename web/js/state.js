@@ -40,7 +40,7 @@ export async function loadState() {
 function showServerStatus(status) {
   const banner = $("#banner");
   if (!status.go2rtc_available) {
-    banner.textContent = t("Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli baslat.bat ile açın.");
+    banner.textContent = t("Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli start.bat ile açın.");
   } else if (!status.go2rtc_running) {
     banner.textContent = t("Canlı görüntü sunucusu (go2rtc) çalışmıyor. Paneli kapatıp yeniden açmayı deneyin.");
   }

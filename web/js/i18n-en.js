@@ -15,6 +15,14 @@ export const EN = {
   "Şifre": "Password",
   "Bu cihazda beni hatırla (30 gün)": "Remember me on this device (30 days)",
   "Giriş yap": "Sign in",
+  "Şifremi unuttum": "Forgot password",
+  "Yeni şifre": "New password",
+  "Panelin çalıştığı bu bilgisayardan yeni bir şifre belirleyebilirsiniz. Diğer cihazlardaki oturumlar kapanır.":
+    "On this computer (where the panel runs) you can set a new password. Other devices are signed out.",
+  "Yeni şifre (en az 8 karakter)": "New password (at least 8 characters)",
+  "Şifreyi kaydet": "Save password",
+  "Girişe dön": "Back to sign in",
+  "Şifre kaydedilemedi.": "The password could not be saved.",
   "Giriş yapılamadı.": "Could not sign in.",
   "Panele ulaşılamadı.": "Could not reach the panel.",
   "Giriş yapmanız gerekiyor.": "You need to sign in.",
@@ -97,8 +105,8 @@ export const EN = {
   "Canlı görüntü sunucusuna bağlanılamadı.": "Could not connect to the live video server.",
   "Canlı görüntü için bağlantı bilgisi eksik. Düzenle'den tamamlayın.":
     "Connection details for live video are missing. Complete them under Edit.",
-  "Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli baslat.bat ile açın.":
-    "The live video server (go2rtc) is not installed. Start the panel with baslat.bat.",
+  "Canlı görüntü sunucusu (go2rtc) kurulu değil. Paneli start.bat ile açın.":
+    "The live video server (go2rtc) is not installed. Start the panel with start.bat.",
   "Canlı görüntü sunucusu (go2rtc) çalışmıyor. Paneli kapatıp yeniden açmayı deneyin.":
     "The live video server (go2rtc) is not running. Try closing and reopening the panel.",
   "Yayın durduruldu: {problem}": "Stream stopped: {problem}",
@@ -177,7 +185,7 @@ export const EN = {
   "Otomatik başlatma": "Start automatically",
   "Yalnızca Windows'ta ayarlanabilir.": "Only available on Windows.",
   "Kapalı": "Off",
-  "Paneli kendiniz açarsınız (baslat.bat).": "You start the panel yourself (baslat.bat).",
+  "Paneli kendiniz açarsınız (start.bat).": "You start the panel yourself (start.bat).",
   "Oturum açınca": "When I sign in",
   "Windows'a giriş yapınca saatin yanındaki simgeyle arka planda başlar.":
     "Starts in the background with the icon next to the clock when you sign in to Windows.",

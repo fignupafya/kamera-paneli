@@ -14,6 +14,7 @@ import logging
 import re
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,7 @@ log = logging.getLogger(__name__)
 
 TAPO_API_USER = "admin"
 T = TypeVar("T")
+DOWNLOAD_TIMEOUT_BASE = 600  # saniye; kayıt indirme süresine üst sınır: bu + kaydın süresinin iki katı
 
 
 # ---------------------------------------------------------------- oturum
@@ -59,6 +61,13 @@ class TapoSession:
             return Tapo(self.host, TAPO_API_USER, self._password, cloudPassword=self._password, retryStok=False)
         except Exception as e:  # pytapo hataları düz Exception olarak gelir
             raise device_error(e, self.host) from e
+
+    def close(self) -> None:
+        """Açık bağlantıyı kapatır. Oturum yine kullanılırsa `call` gerektiğinde yeniden bağlanır."""
+        with self._lock:
+            client, self._tapo = self._tapo, None
+        if client is not None:
+            close_client(client)
 
     def _login(self):
         now = time.monotonic()
@@ -96,7 +105,10 @@ class TapoSession:
         raise AssertionError("ulaşılamaz")
 
 
-_sessions: dict[tuple[str, str], TapoSession] = {}
+# En son kullanılanlar sonda. Kamera ekleme formunda denenen her (IP, şifre) bir oturum açar;
+# sözlük sınırsız büyümesin diye en eski kullanılan oturumlar kapatılıp çıkarılır.
+MAX_SESSIONS = 16
+_sessions: OrderedDict[tuple[str, str], TapoSession] = OrderedDict()
 _sessions_lock = threading.Lock()
 # Kilitlenmiş kameralar: IP -> (kilidin biteceği an, kameranın verdiği hata)
 _locked_until: dict[str, tuple[float, AuthenticationError]] = {}
@@ -105,10 +117,29 @@ _locked_until: dict[str, tuple[float, AuthenticationError]] = {}
 def get_session(host: str, cloud_password: str) -> TapoSession:
     """Aynı kamera için oturumu paylaşır: her istekte yeniden giriş yapılmaz (kamera hatalı girişte kilitlenir)."""
     key = (host, hashlib.sha256(cloud_password.encode()).hexdigest())
+    evicted: list[TapoSession] = []
     with _sessions_lock:
-        if key not in _sessions:
-            _sessions[key] = TapoSession(host, cloud_password)
-        return _sessions[key]
+        session = _sessions.get(key)
+        if session is None:
+            session = _sessions[key] = TapoSession(host, cloud_password)
+        _sessions.move_to_end(key)
+        while len(_sessions) > MAX_SESSIONS:
+            evicted.append(_sessions.popitem(last=False)[1])
+    for old in evicted:
+        # Kapatma, o oturumda süren bir isteğin bitmesini bekler; bu isteği bekletmesin.
+        threading.Thread(target=old.close, daemon=True).start()
+    return session
+
+
+def close_client(client: Any) -> None:
+    """pytapo bağlantısını ve onun için açılan olay döngüsünü kapatır (çöp toplayıcıya bırakılmaz)."""
+    try:
+        client.close()
+    except Exception as e:  # kapanırken çıkan hata önemli değil
+        log.debug("Tapo bağlantısı kapatılamadı: %s", e)
+    loop = getattr(getattr(client, "asyncHandler", None), "_loop", None)
+    if isinstance(loop, asyncio.AbstractEventLoop) and not loop.is_running() and not loop.is_closed():
+        loop.close()
 
 
 def device_error(error: Exception, host: str = "") -> DeviceError:
@@ -474,6 +505,13 @@ class TapoRecordings:
         # pytapo'nun eşzamanlı çağrıları kendi olay döngüsünü çalıştırır; web sunucusunun döngüsü içinden
         # çağrılırsa "another loop is running" hatası verir. Bu yüzden hazırlık ayrı iş parçacığında yapılır.
         client, correction = await asyncio.to_thread(self._download_client)
+        try:
+            await self._download(Downloader, client, correction, recording, destination)
+        finally:
+            await asyncio.to_thread(close_client, client)
+
+    async def _download(self, Downloader: Any, client: Any, correction: int, recording: Recording,
+                        destination: Path) -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         downloader = Downloader(
             client,
@@ -486,9 +524,16 @@ class TapoRecordings:
             method="download",
         )
         status: dict[str, Any] = {}
+        # Veri gelmezse pytapo kendisi vazgeçer (stall_timeout); bu da toplam süreye üst sınır koyar.
+        deadline = asyncio.timeout(DOWNLOAD_TIMEOUT_BASE + 2 * recording.duration)
         try:
-            async for status in downloader.download():
-                pass
+            async with deadline:
+                async for status in downloader.download():
+                    pass
+        except TimeoutError as e:
+            if deadline.expired():
+                raise DeviceError("İşlem zamanında bitmedi.") from e
+            raise device_error(e, self._session.host) from e
         except RuntimeError as e:
             if "ffmpeg" in str(e).lower():
                 raise DeviceError("Kayıt izlemek için ffmpeg gerekli. scripts\\install-tools.ps1 ile kurun.") from e
@@ -511,6 +556,7 @@ class TapoRecordings:
             correction = int(client.getTimeCorrection() or 0)
             client.getUserID()
         except Exception as e:
+            close_client(client)
             raise device_error(e, self._session.host) from e
         return client, correction
 

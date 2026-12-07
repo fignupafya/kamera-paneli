@@ -5,9 +5,9 @@
 # switched on later in Settings without another administrator prompt.
 #
 # Normally run from the panel's Settings window (Windows asks for confirmation once; the elevated process
-# ends when this script ends). Can also be run with otomatik-baslat.bat:
+# ends when this script ends).
 #   autostart.ps1            turn on (and start now)
-#   autostart.ps1 -Off       turn off (and stop the panel)
+#   autostart.ps1 -Off       remove everything the panel added to Windows (uninstall.bat)
 #   autostart.ps1 -Status    show status
 # After the task exists, Settings switches it off/on without administrator rights: the task stays but does
 # nothing while %LOCALAPPDATA%\kamera-paneli\autostart-off exists.
@@ -47,7 +47,7 @@ function Stop-Panel {
     # together with its process tree (the venv launcher runs the real python, which runs go2rtc).
     $bin = Join-Path $localDir 'bin'
     $processes = Get-CimInstance Win32_Process
-    # The tray icon (baslat.bat) would restart its panel: close it first (its panel closes with it).
+    # The tray icon (start.bat) would restart its panel: close it first (its panel closes with it).
     $processes | Where-Object { $_.CommandLine -like '*-m app.tray*' -and $_.ExecutablePath -like "$localDir\*" } |
         ForEach-Object { & taskkill.exe /PID $_.ProcessId /T /F 2>&1 | Out-Null }
     $processes | Where-Object { $_.CommandLine -like '*-m app.main*' -and $_.ExecutablePath -like "$localDir\*" } |
@@ -71,24 +71,30 @@ if ($Status) { Show-Status; exit 0 }
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $admin) { throw 'Administrator rights are needed. Run otomatik-baslat.bat and accept the prompt.' }
+if (-not $admin) { throw 'Administrator rights are needed. Accept the Windows prompt.' }
 
 if ($Off) {
     Stop-Panel
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
     Remove-NetFirewallRule -Group $firewallGroup -ErrorAction SilentlyContinue
     Remove-Item $offFlag -Force -ErrorAction SilentlyContinue
-    Write-Host 'Autostart turned off and the background panel stopped. (baslat.bat still works as before.)'
+    # Shortcuts: Startup (sign-in), Start menu and desktop (created by start.bat)
+    foreach ($folder in 'Startup', 'Programs', 'Desktop') {
+        Remove-Item (Join-Path ([Environment]::GetFolderPath($folder)) 'Kamera Paneli.lnk') -Force -ErrorAction SilentlyContinue
+    }
+    Remove-Item (Join-Path $localDir 'desktop-shortcut-created') -Force -ErrorAction SilentlyContinue
+    Write-Host 'Removed: background task, firewall rules and shortcuts; the panel is stopped.'
+    Write-Host 'Your cameras and settings are kept. start.bat starts the panel again.'
     exit 0
 }
 
 if (-not (Test-Path $python) -or -not (Test-Path (Join-Path $localDir 'bin\go2rtc.exe'))) {
-    throw 'Start the panel once with baslat.bat first, so everything gets installed. Then run this again.'
+    throw 'Start the panel once with start.bat first, so everything gets installed. Then run this again.'
 }
 
 $port = Read-Setting 'PORT' '8080'
 
-# A panel already running from here (an earlier autostart or baslat.bat) is stopped; the task starts it again below.
+# A panel already running from here (an earlier autostart or start.bat) is stopped; the task starts it again below.
 # Not when the panel's Settings window runs this script: it is a child of that panel and would stop itself
 # too. The panel then closes by itself, and the task waits until its port is free (start.ps1 -Background).
 $fromPanel = [bool]$ResultFile
@@ -96,7 +102,7 @@ if (-not $fromPanel) {
     Stop-Panel
     Start-Sleep -Seconds 1
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
-        throw "Port $port is in use (is baslat.bat still open?). Close it and run this again."
+        throw "Port $port is in use (is start.bat still open?). Close it and run this again."
     }
 }
 
@@ -118,12 +124,7 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Pr
 # later in Settings (the panel then runs without a desktop and cannot ask for administrator rights).
 & (Join-Path $PSScriptRoot 'firewall.ps1') -Port $port
 Remove-Item $offFlag -Force -ErrorAction SilentlyContinue
-# Starting with the user's login (Settings: "when I sign in") is replaced by this.
-$startup = [Environment]::GetFolderPath('Startup')
-if ($User) {  # elevated by another account: the user's own Startup folder
-    $startup = Join-Path (Split-Path -Parent (Split-Path -Parent $env:LOCALAPPDATA)) 'Roaming\Microsoft\Windows\Start Menu\Programs\Startup'
-}
-Remove-Item (Join-Path $startup 'Kamera Paneli.lnk') -Force -ErrorAction SilentlyContinue
+# The Startup shortcut stays: at sign-in its tray icon attaches to this background panel (no second panel).
 
 Start-ScheduledTask -TaskName $taskName
 if ($fromPanel) { exit 0 }  # the panel moves over to the task by itself
@@ -136,5 +137,5 @@ for ($i = 0; $i -lt 60 -and -not $answering; $i++) {
 if ($answering) { Write-Host "Panel is running: http://localhost:$port" }
 else { Write-Warning "The panel did not answer yet. Check the logs in $logs" }
 
-Write-Host 'Settings (settings icon in the panel) switch this off again. Or: otomatik-baslat.bat --kapat'
+Write-Host 'Settings (settings icon in the panel) switch this off again. uninstall.bat removes it completely.'
 exit 0

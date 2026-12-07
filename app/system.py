@@ -128,6 +128,8 @@ class SystemIntegration:
             domain, name = os.environ.get("USERDOMAIN", ""), os.environ.get("USERNAME", "")
             user = f"{domain}\\{name}" if domain else name
             self.run_elevated("autostart.ps1", ["-User", user])
+            # Oturum açınca simge yine çıksın: kendi panelini açmaz, arkadaki panele bağlanır (app.tray)
+            self._create_shortcut()
             return True
         if current == "boot":
             self.off_flag.parent.mkdir(parents=True, exist_ok=True)
@@ -142,14 +144,14 @@ class SystemIntegration:
         """Ev ağından erişim için güvenlik duvarı kuralı: "ok" ya da "skipped" (onay istenemedi)."""
         if not self.supported:
             return "ok"
-        if self._firewall_allows(port):
+        if self.firewall_allows(port):
             return "ok"
         if not (may_prompt and self.can_elevate):
             return "skipped"
         self.run_elevated("firewall.ps1", ["-Port", str(port)])
         return "ok"
 
-    def _firewall_allows(self, port: int) -> bool:
+    def firewall_allows(self, port: int) -> bool:
         script = ("$r = Get-NetFirewallRule -Group 'Kamera Paneli' -ErrorAction SilentlyContinue | "
                   "Get-NetFirewallPortFilter | Where-Object { $_.LocalPort -eq $env:KP_PORT }; "
                   "if ($r) { exit 0 } else { exit 1 }")
@@ -160,9 +162,11 @@ class SystemIntegration:
         pythonw = Path(sys.executable).with_name("pythonw.exe")
         script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:KP_LINK); "
                   "$s.TargetPath = $env:KP_TARGET; $s.Arguments = '-m app.tray --autostart'; "
-                  "$s.WorkingDirectory = $env:KP_DIR; $s.Description = 'Kamera Paneli'; $s.Save()")
+                  "$s.WorkingDirectory = $env:KP_DIR; $s.IconLocation = $env:KP_ICON; "
+                  "$s.Description = 'Kamera Paneli'; $s.Save()")
         self.shortcut.parent.mkdir(parents=True, exist_ok=True)
-        env = {**os.environ, "KP_LINK": str(self.shortcut), "KP_TARGET": str(pythonw), "KP_DIR": str(PROJECT_DIR)}
+        env = {**os.environ, "KP_LINK": str(self.shortcut), "KP_TARGET": str(pythonw), "KP_DIR": str(PROJECT_DIR),
+               "KP_ICON": str(PROJECT_DIR / "web" / "favicon.ico")}
         result = _hidden(["powershell", "-NoProfile", "-Command", script], env=env)
         if result.returncode != 0 or not self.shortcut.exists():
             raise SystemActionError("Başlangıç kısayolu oluşturulamadı.")

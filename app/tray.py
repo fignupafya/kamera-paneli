@@ -1,9 +1,13 @@
 """Bildirim alanı (saatin yanı) simgesi: paneli pencere açmadan arka planda çalıştırır.
 
-baslat.bat bunu `pythonw -m app.tray` ile açar. Panelin kendisi ayrı bir süreçte, görünmez bir konsolla
+start.bat bunu `pythonw -m app.tray` ile açar. Panelin kendisi ayrı bir süreçte, görünmez bir konsolla
 çalışır; böylece onun açtığı go2rtc ve ffmpeg de pencere açmaz. Çıktı %LOCALAPPDATA%\\kamera-paneli\\logs'a
 yazılır. Simgeden panel açılır, yeniden başlatılır ya da kapatılır. Panel beklenmedik şekilde kapanırsa
 simge bunu bildirir ve paneli yeniden açar.
+
+Ayarlar'da "bilgisayar açılınca" seçiliyse panel Görev Zamanlayıcı'nın başlattığı arka plan sürecidir ve
+masaüstüne simge koyamaz. O zaman oturum açınca bu simge yine çıkar ama kendi panelini açmaz: arkadaki
+panele bağlanır (paneli açar, durumunu gösterir, gerekirse güvenlik duvarı izni ister).
 """
 
 from __future__ import annotations
@@ -18,11 +22,12 @@ from pathlib import Path
 
 from app.config import PROJECT_DIR, Settings, _default_local_dir
 from app.i18n import system_language, translate
-from app.system import HANDOVER_EXIT
+from app.system import HANDOVER_EXIT, SystemIntegration
 
 CREATE_NO_WINDOW = 0x08000000  # Windows: alt süreç görünmez bir konsolla açılsın
 CREATE_SUSPENDED = 0x00000004
 RESTART_DELAY = 10  # saniye
+WATCH_INTERVAL = 15  # saniye: arka plandaki panelin durumu bu aralıkla yoklanır
 
 
 class ProcessGroup:
@@ -104,6 +109,13 @@ def current_port(settings: Settings) -> int:
     return int(value) if value and value.strip().isdigit() else settings.port
 
 
+def current_lan_access(settings: Settings) -> bool:
+    from dotenv import dotenv_values
+
+    value = dotenv_values(settings.env_file).get("HOST") if settings.env_file.is_file() else None
+    return (value or settings.host).strip() not in ("127.0.0.1", "localhost", "::1")
+
+
 class TrayApp:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
@@ -116,6 +128,11 @@ class TrayApp:
         self.lock = threading.Lock()
         self.icon = None
         self.group: ProcessGroup | None = None
+        # True: panel açılışta görevle başladı (arka planda); bu simge yalnızca ona bağlanır
+        self.attached = False
+        self.system = SystemIntegration(self.settings)
+        self.firewall_missing = False
+        self._warned_firewall = False
 
     # ------------------------------------------------------------------ panel süreci
 
@@ -235,20 +252,81 @@ class TrayApp:
         if self.icon:
             self.icon.stop()
 
-    def run(self) -> None:
+    # ------------------------------------------------------------------ arka plandaki panele bağlı simge
+
+    def check_background_panel(self) -> None:
+        """Arka plandaki panelin durumunu simgenin yazısına yansıtır; ağ erişimi açık ama güvenlik duvarı bu
+        portu geçirmiyorsa (ör. port arka plandayken değişti) bunu bildirir ve menüde izin seçeneği açar."""
+        port = self.port
+        if panel_answers(port):
+            self._title(self.say("Kamera Paneli: arka planda çalışıyor") + f" ({self.url})")
+        else:
+            self._title(self.say("Kamera Paneli: arka plandaki panel yanıt vermiyor"))
+        missing = current_lan_access(self.settings) and not self.system.firewall_allows(port)
+        self.firewall_missing = missing
+        if missing and not self._warned_firewall:
+            self._warned_firewall = True
+            self._notify(self.say("Diğer cihazlar panele bağlanamaz: güvenlik duvarı bu portu geçirmiyor. "
+                                  "Simgeye sağ tıklayıp \"Ağ erişimine izin ver\"i seçin."))
+        if self.icon:
+            self.icon.update_menu()
+
+    def allow_network(self, *_):
+        def work():
+            try:
+                self.system.ensure_firewall(self.port)
+            except Exception as error:  # ör. onay verilmedi
+                self._notify(self.say(str(error)))
+            self._warned_firewall = False
+            self.check_background_panel()
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _watch_background(self) -> None:
+        while not self.quitting:
+            try:
+                self.check_background_panel()
+            except Exception:
+                pass  # durum yoklaması simgeyi düşürmesin
+            threading.Event().wait(WATCH_INTERVAL)
+
+    def hide_icon(self, *_):
+        self.quitting = True
+        if self.icon:
+            self.icon.stop()
+
+    def _menu(self):
         import pystray
 
-        menu = pystray.Menu(
+        if self.attached:  # panel arka planda görevle çalışıyor: kapatma/yeniden başlatma Ayarlar'dan
+            return pystray.Menu(
+                pystray.MenuItem(self.say("Paneli aç"), self.open_panel, default=True),
+                pystray.MenuItem(self.say("Ağ erişimine izin ver"), self.allow_network,
+                                 visible=lambda item: self.firewall_missing),
+                pystray.MenuItem(self.say("Log dosyaları"), self.open_logs),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem(self.say("Simgeyi gizle"), self.hide_icon),
+            )
+        return pystray.Menu(
             pystray.MenuItem(self.say("Paneli aç"), self.open_panel, default=True),  # simgeye tıklayınca
             pystray.MenuItem(self.say("Yeniden başlat"), self.restart),
             pystray.MenuItem(self.say("Log dosyaları"), self.open_logs),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(self.say("Paneli kapat"), self.quit),
         )
-        self.icon = pystray.Icon("kamera-paneli", icon_image(), self.say("Kamera Paneli: açılıyor…"), menu)
+
+    def run(self) -> None:
+        import pystray
+
+        self.icon = pystray.Icon("kamera-paneli", icon_image(), self.say("Kamera Paneli: açılıyor…"), self._menu())
 
         def setup(icon):
             icon.visible = True
+            if self.attached:
+                if self.open_browser_on_start and panel_answers(self.port):
+                    webbrowser.open(self.url)
+                threading.Thread(target=self._watch_background, daemon=True).start()
+                return
             self.start_panel()
             self._wait_and_mark_ready(open_browser=self.open_browser_on_start)
 
@@ -262,16 +340,37 @@ class TrayApp:
 def main(argv: list[str]) -> int:
     settings = Settings()
     at_login = "--autostart" in argv  # Başlangıç klasöründen: tarayıcı açılmasın
-    port = current_port(settings)
-    if panel_answers(port):
-        # Zaten çalışıyor (ör. açılışta görevle başlamış): ikinci kopya açma; elle açıldıysa paneli göster.
-        if not at_login:
-            webbrowser.open(f"http://localhost:{port}")
-        return 0
     app = TrayApp(settings)
     app.open_browser_on_start = not at_login
+    # "Bilgisayar açılınca" açıksa panel görevle çalışır (ya da birazdan başlar): kendi panelini açma, ona bağlan
+    app.attached = app.system.autostart_mode() == "boot"
+    if not app.attached and panel_answers(app.port):
+        # Zaten çalışıyor (başka bir simgeyle): ikinci kopya açma; elle açıldıysa paneli göster.
+        if not at_login:
+            webbrowser.open(app.url)
+        return 0
+    if app.attached and _icon_already_shown():
+        if not at_login:
+            webbrowser.open(app.url)  # simge zaten var: yalnızca paneli göster
+        return 0
     app.run()
     return 0
+
+
+def _icon_already_shown() -> bool:
+    """Bu oturumda bağlı simge zaten açık mı? (start.bat ikinci kez açılınca ikinci simge çıkmasın.)"""
+    if os.name != "nt":
+        return False
+    import ctypes
+
+    global _instance_mutex
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    _instance_mutex = kernel32.CreateMutexW(None, False, "Local\\KameraPaneliSimge")  # süreç bitene dek açık
+    return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+
+
+_instance_mutex = None
 
 
 if __name__ == "__main__":

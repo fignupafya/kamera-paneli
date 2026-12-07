@@ -136,7 +136,7 @@ async function reopenAt(port, tries = 40) {
 // ------------------------------------------------------------------ otomatik başlatma
 
 const MODES = [
-  ["off", t("Kapalı"), t("Paneli kendiniz açarsınız (baslat.bat).")],
+  ["off", t("Kapalı"), t("Paneli kendiniz açarsınız (start.bat).")],
   ["logon", t("Oturum açınca"), t("Windows'a giriş yapınca saatin yanındaki simgeyle arka planda başlar.")],
   ["boot", t("Bilgisayar açılınca"), t("Kimse oturum açmasa da arka planda başlar (ev sunucusu için). İlk açışta Windows yönetici onayı ister; onay yalnızca bu kurulum için kullanılır.")],
 ];

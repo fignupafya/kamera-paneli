@@ -3,7 +3,7 @@
 `.env` dosyasında `PANEL_PASSWORD_HASH` tanımlıysa panel şifre ister; tanımlı değilse herkese açıktır
 (varsayılan olarak yalnızca bu bilgisayardan erişilebildiği için).
 
-  * Şifre düz metin saklanmaz: PBKDF2-SHA256 özeti (`python -m app.auth` ya da sifre-belirle.bat üretir).
+  * Şifre düz metin saklanmaz: PBKDF2-SHA256 özeti (Ayarlar ekranı ya da `python -m app.auth` üretir).
   * Oturum: imzalı, HttpOnly, SameSite=Strict çerez. İmzaya şifre özeti de katılır; şifre değişince
     bütün açık oturumlar geçersiz olur.
   * Kaba kuvvet koruması: bir adresten art arda yanlış denemede bekleme süresi katlanarak artar.
@@ -98,34 +98,51 @@ def _load_or_create_secret(path: Path) -> bytes:
 class _Failures:
     count: int = 0
     blocked_until: float = 0.0
+    last_failure: float = 0.0
 
 
 @dataclass
 class LoginLimiter:
-    """Bir adresten art arda `free` yanlış denemeden sonra bekletir: 30 sn, 1 dk, 2 dk ... en çok 15 dk."""
+    """Bir adresten art arda `free` yanlış denemeden sonra bekletir: 30 sn, 1 dk, 2 dk ... en çok 15 dk.
+
+    Son yanlış denemenin üzerinden `forget_after` geçmişse (ve bekleme bitmişse) sayaç sıfırlanır;
+    aylara yayılmış birkaç yanlış deneme kilitlemesin, unutulan adresler de bellekte birikmesin.
+    """
 
     free: int = 5
     base_delay: float = 30.0
     max_delay: float = 15 * 60
+    forget_after: float = 60 * 60
     _by_address: dict[str, _Failures] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def wait_seconds(self, address: str) -> int:
         with self._lock:
+            now = time.time()
             entry = self._by_address.get(address)
-            return max(0, int(entry.blocked_until - time.time() + 0.999)) if entry else 0
+            if entry and self._expired(entry, now):
+                del self._by_address[address]
+                return 0
+            return max(0, int(entry.blocked_until - now + 0.999)) if entry else 0
 
     def failed(self, address: str) -> None:
         with self._lock:
+            now = time.time()
+            for key in [k for k, e in self._by_address.items() if self._expired(e, now)]:
+                del self._by_address[key]
             entry = self._by_address.setdefault(address, _Failures())
             entry.count += 1
+            entry.last_failure = now
             if entry.count >= self.free:
                 delay = min(self.max_delay, self.base_delay * 2 ** (entry.count - self.free))
-                entry.blocked_until = time.time() + delay
+                entry.blocked_until = now + delay
 
     def succeeded(self, address: str) -> None:
         with self._lock:
             self._by_address.pop(address, None)
+
+    def _expired(self, entry: _Failures, now: float) -> bool:
+        return now >= entry.blocked_until and now - entry.last_failure > self.forget_after
 
 
 # ---------------------------------------------------------------- şifre belirleme aracı

@@ -260,6 +260,50 @@ def test_recording_cache_downloads_once_and_cleans_up(tmp_path):
     assert not first.exists()  # en fazla `keep` dosya tutulur
 
 
+def test_recording_cache_limits_total_size(tmp_path):
+    source = FakeSource()
+    cache = RecordingCache(tmp_path, keep=40, max_bytes=2500,
+                           web_ready=lambda src, dst: dst.write_bytes(b"x" * 1000))
+    paths = []
+    for i in range(3):
+        paths.append(asyncio.run(cache.get("bahce", Recording(i * 10, i * 10 + 5), source)))
+        os.utime(paths[-1], (0, 1_000_000 + i))  # sıralama kesin olsun: önce indirilen daha eski
+    assert not paths[0].exists() and paths[1].exists() and paths[2].exists()  # en eski silindi
+    # yazılmakta olan ara dosyalara ve az önce hazırlanan büyük dosyaya dokunulmaz
+    partial = tmp_path / "kapi" / "1-2.raw.mp4"
+    partial.parent.mkdir()
+    partial.write_bytes(b"y" * 5000)
+    big = RecordingCache(tmp_path, keep=40, max_bytes=500,
+                         web_ready=lambda src, dst: dst.write_bytes(b"z" * 1000))
+    newest = asyncio.run(big.get("bahce", Recording(100, 105), source))
+    assert newest.exists() and partial.exists()
+    assert not paths[1].exists() and not paths[2].exists()
+
+
+def test_session_cache_is_bounded(monkeypatch):
+    import app.integrations.tapo as tapo
+
+    monkeypatch.setattr(tapo, "_sessions", tapo.OrderedDict())
+    monkeypatch.setattr(tapo, "MAX_SESSIONS", 2)
+    first = tapo.get_session("10.0.0.1", "a")
+    tapo.get_session("10.0.0.2", "b")
+    assert tapo.get_session("10.0.0.1", "a") is first  # paylaşılır, en son kullanılan olur
+    tapo.get_session("10.0.0.3", "c")  # 10.0.0.2 çıkarılır
+    assert len(tapo._sessions) == 2 and tapo.get_session("10.0.0.1", "a") is first
+    assert tapo.get_session("10.0.0.2", "b") is not None and len(tapo._sessions) == 2
+
+
+def test_session_close_reconnects_on_next_call(fake):
+    s = TapoSession("192.168.1.105", "sifre")
+    clients = []
+    s.new_client = lambda: clients.append(fake) or fake
+    fake.close = lambda: clients.append("kapandi")
+    s.call(lambda t: t)
+    s.close()
+    s.call(lambda t: t)
+    assert clients == [fake, "kapandi", fake]
+
+
 def test_compatible_copy_is_made_from_the_cached_original(tmp_path):
     from app.recording_cache import COMPATIBLE
 
