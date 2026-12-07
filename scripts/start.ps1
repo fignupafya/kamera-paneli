@@ -37,7 +37,9 @@ if (-not (Test-Path $stamp) -or (Get-Content $stamp) -ne $hash) {
 & (Join-Path $PSScriptRoot 'install-tools.ps1')
 
 $port = 8080
-$envFile = Join-Path $projectDir '.env'
+# Settings live outside the project folder; an older version's .env is used until the panel moves it.
+$envFile = Join-Path $localDir 'settings.env'
+if (-not (Test-Path $envFile) -and (Test-Path (Join-Path $projectDir '.env'))) { $envFile = Join-Path $projectDir '.env' }
 if (Test-Path $envFile) {
     $line = Select-String -Path $envFile -Pattern '^\s*PORT\s*=\s*[''"]?(\d+)' | Select-Object -Last 1
     if ($line) { $port = [int]$line.Matches[0].Groups[1].Value }

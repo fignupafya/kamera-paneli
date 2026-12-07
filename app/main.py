@@ -20,7 +20,7 @@ from app import auth_web, control_api, live_proxy, settings_api
 from app.api import router
 from app.auth import Sessions
 from app.auth_web import AuthGuard, AuthState
-from app.config import PROJECT_DIR, Settings
+from app.config import PROJECT_DIR, Settings, migrate_legacy_files
 from app.i18n import LocaleMiddleware, system_language, translate
 from app.recording_cache import RecordingCache
 from app.repository import CameraRepository, JsonCameraRepository, JsonViewRepository, ViewRepository
@@ -123,6 +123,8 @@ def run() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    for moved in migrate_legacy_files():  # eski sürümün proje klasöründeki ayarları ve verileri
+        logging.getLogger(__name__).info("Yeni yerine taşındı: %s", moved)
     control_token = control_api.create_token(Settings().local_dir)  # simge bununla yeniden başlatır / kapatır
     while True:  # ayarlar ekranı port/ağ değiştirince süreç kapanmadan yeni ayarlarla yeniden başlar
         settings = Settings()

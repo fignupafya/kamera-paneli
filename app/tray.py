@@ -20,7 +20,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-from app.config import PROJECT_DIR, Settings, _default_local_dir
+from app.config import PROJECT_DIR, Settings, _default_local_dir, migrate_legacy_files
 from app.i18n import system_language, translate
 from app.control_api import TOKEN_HEADER, read_token
 from app.system import HANDOVER_EXIT, SystemIntegration
@@ -371,6 +371,7 @@ class TrayApp:
 
 
 def main(argv: list[str]) -> int:
+    migrate_legacy_files()  # eski sürümün proje klasöründeki ayarları (panel çalışmıyorsa)
     settings = Settings()
     at_login = "--autostart" in argv  # Başlangıç klasöründen: tarayıcı açılmasın
     app = TrayApp(settings)

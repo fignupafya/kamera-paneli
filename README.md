@@ -44,8 +44,9 @@ cd kamera-paneli
 | Python ortamı ve paketler | `%LOCALAPPDATA%\kamera-paneli\venv` | Uygulamanın kendisi |
 | [go2rtc](https://github.com/AlexxIT/go2rtc) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera görüntüsünü tarayıcıya taşır |
 | [ffmpeg](https://github.com/BtbN/FFmpeg-Builds) | `%LOCALAPPDATA%\kamera-paneli\bin` | Kamera kayıtlarını oynatılabilir videoya çevirir |
+| Ayarlar (`settings.env`) ve veriler (kameralar, şifreler) | `%LOCALAPPDATA%\kamera-paneli` | Bu bilgisayara özel |
 
-Programlar proje klasörünün dışına kurulur; klasör Dropbox/Drive gibi bir yerde olsa da büyük dosyalar eşitlenmez.
+Proje klasöründe yalnızca programın kendisi durur. Ayarlar, kamera bilgileri ve programlar bu bilgisayara özel `%LOCALAPPDATA%\kamera-paneli` klasöründedir: proje klasörü Google Drive/Dropbox gibi bir yerde olsa da kamera şifreleri ve ayarlar buluta eşitlenmez, programı güncellemek ayarlara dokunmaz. Eski sürümler `.env` ve `data/` klasörünü proje klasöründe tutuyordu; panel ilk açılışta bunları yeni yerine taşır ve proje klasöründen siler.
 
 İlk açılışta Başlat menüsüne ve masaüstüne panel simgeli bir **Kamera Paneli** kısayolu eklenir; sonraki açılışlarda onu kullanabilirsiniz. (Masaüstündeki kısayolu silerseniz yeniden eklenmez.) Projeyi güncelledikten sonra (`git pull`) bir kez `start.bat` ile açın; yeni paketler varsa o kurar.
 
@@ -53,14 +54,14 @@ Panel **arka planda** çalışır: pencere açık kalmaz, saatin yanında bir ka
 
 ### Ayarlar
 
-Şifre, telefondan erişim, port ve otomatik başlatma panelin içinden ayarlanır: üst çubuktaki **ayar simgesine** (kaydırıcılar) tıklayın. Değişiklikler hemen uygulanır; `.env` düzenlemek gerekmez.
+Şifre, telefondan erişim, port ve otomatik başlatma panelin içinden ayarlanır: üst çubuktaki **ayar simgesine** (kaydırıcılar) tıklayın. Değişiklikler hemen uygulanır; dosya düzenlemek gerekmez.
 
-- **Panel şifresi:** şifre koyun, değiştirin ya da kaldırın (en az 8 karakter). Şifre `.env` dosyasına düz metin olarak değil, PBKDF2 özeti olarak yazılır. Şifreyi değiştirmek için mevcut şifre sorulur.
+- **Panel şifresi:** şifre koyun, değiştirin ya da kaldırın (en az 8 karakter). Şifre düz metin olarak değil, PBKDF2 özeti olarak `settings.env` dosyasına yazılır. Şifreyi değiştirmek için mevcut şifre sorulur.
 - **Ağ:** "Telefondan ve diğer cihazlardan erişim" açılınca panel ev ağına açılır ve bilgisayarın adresi (ör. `http://192.168.1.20:8080`) gösterilir. Bu seçenek için şifre gerekir. Port da buradan değişir; panel kendini yeni portta yeniden başlatır ve sayfa oraya taşınır.
 - **Otomatik başlatma:**
   - *Kapalı:* paneli siz açarsınız (`start.bat` ya da kısayol).
   - *Oturum açınca:* Windows'a girince saat yanındaki simgeyle arka planda başlar. Yönetici izni gerekmez.
-  - *Bilgisayar açılınca:* kimse oturum açmasa da arka planda başlar (ev sunucusu için). Oturum açınca saatin yanındaki simge yine çıkar ama kendi panelini açmaz, arkadaki panele bağlanır: paneli açar, çalışıp çalışmadığını gösterir. Port arka plandayken değişir ve Güvenlik Duvarı yeni portu geçirmezse simge bunu bildirir; sağ tıklayıp **Ağ erişimine izin ver** ile düzeltilir.
+  - *Bilgisayar açılınca:* kimse oturum açmasa da arka planda başlar (ev sunucusu için). Oturum açınca saatin yanındaki simge yine çıkar ama kendi panelini açmaz, arkadaki panele bağlanır: paneli açar, çalışıp çalışmadığını gösterir, yeniden başlatır ya da kapatır. Simgeden kapatılan panel bir sonraki açılışa dek kendiliğinden başlamaz; o zamana dek `start.bat` ya da kısayol paneli simgeyle açar. Port arka plandayken değişir ve Güvenlik Duvarı yeni portu geçirmezse simge bunu bildirir; sağ tıklayıp **Ağ erişimine izin ver** ile düzeltilir.
 
 **Yönetici izni yalnızca gerektiği an istenir.** Panel normal kullanıcı yetkisiyle çalışır. Windows yalnızca iki işte onay ister: "bilgisayar açılınca" görevini ilk kez kurarken ve ağ erişimi için Güvenlik Duvarı'nda port açarken. Onay yalnızca o tek işlem için kullanılır, işlem bitince yetki bırakılır. Kural zaten varsa hiç sorulmaz. Güvenlik Duvarı kuralları yalnızca **özel** ağlar içindir.
 
@@ -72,15 +73,15 @@ Ayarları yalnızca o bilgisayardan ya da şifreyle giriş yapmış biri değiş
 - "Beni hatırla" işaretlenirse oturum 30 gün sürer; işaretlenmezse tarayıcı kapanınca biter.
 - Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
 - Şifre değişince diğer bütün oturumlar kapanır.
-- **Şifreyi unuttuysanız:** paneli **çalıştığı bilgisayarda** açın; giriş ekranında **Şifremi unuttum** çıkar ve yeni şifre belirlenir. Bu seçenek başka cihazlarda (ve Tailscale gibi bir vekil üzerinden gelen bağlantılarda) görünmez ve çalışmaz. O bilgisayarı kullanan biri `.env` dosyasını zaten değiştirebileceği için bu ek bir yetki vermez.
+- **Şifreyi unuttuysanız:** paneli **çalıştığı bilgisayarda** açın; giriş ekranında **Şifremi unuttum** çıkar ve yeni şifre belirlenir. Bu seçenek başka cihazlarda (ve Tailscale gibi bir vekil üzerinden gelen bağlantılarda) görünmez ve çalışmaz. O bilgisayarı kullanan biri ayar dosyasını zaten değiştirebileceği için bu ek bir yetki vermez.
 
 <img src="docs/screenshots/7-giris.png" width="640" alt="Giriş ekranı">
 
 #### Diğer
 
-- **Kaldırmak:** `uninstall.bat` panelin Windows'a eklediği her şeyi siler: "bilgisayar açılınca" görevi, Güvenlik Duvarı kuralları, kısayollar. Bir kez yönetici onayı ister. Kameralarınız ve ayarlarınız kalır; her şeyi silmek için ardından klasörü silin.
+- **Kaldırmak:** `uninstall.bat` panelin Windows'a eklediği her şeyi siler: "bilgisayar açılınca" görevi, Güvenlik Duvarı kuralları, kısayollar. Bir kez yönetici onayı ister. Kameralarınız ve ayarlarınız kalır; her şeyi silmek için ardından proje klasörünü ve `%LOCALAPPDATA%\kamera-paneli` klasörünü silin.
 - Kayıtlar (log): `%LOCALAPPDATA%\kamera-paneli\logs`. Panelin her açılışında baştan yazılır.
-- İzlenen SD kart kayıtları önbellekte en çok 5 GB yer kaplar, eskiler silinir (`.env` içinde `RECORDING_CACHE_MAX_GB`).
+- İzlenen SD kart kayıtları önbellekte en çok 5 GB yer kaplar, eskiler silinir (`settings.env` içinde `RECORDING_CACHE_MAX_GB`).
 - "Bilgisayar açılınca" modu için proje klasörünü Google Drive'ın sanal sürücüsü (G:) gibi oturum açılınca bağlanan bir yere değil, `C:\kamera-paneli` gibi normal bir klasöre koyun.
 
 ## Kamera ekleme
@@ -107,7 +108,7 @@ Sağ üstte **Kamera ekle**. **Bağlantıyı dene** bilgileri kaydetmeden dener 
 
 ## Güvenlik ve gizlilik
 
-- Kamera bilgileri ve şifreler yalnızca bu bilgisayarda, `data/` klasöründe tutulur ve git'e eklenmez. Şifreler tarayıcıya hiç gönderilmez.
+- Kamera bilgileri ve şifreler yalnızca bu bilgisayarda, `%LOCALAPPDATA%\kamera-paneli\data` klasöründe tutulur; proje klasöründe olmadıkları için eşitlenmez ve git'e eklenmez. Şifreler tarayıcıya hiç gönderilmez.
 - İsteğe bağlı **panel şifresi** (bkz. yukarıda): giriş yapılmadan hiçbir uç yanıt vermez.
 - Görüntü sunucusu (go2rtc) yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panelin kendi (şifreli) adresinden alır. Böylece kamera adresleri ve şifreleri ağdan okunamaz, yalnızca panelde kayıtlı yayınlar açılabilir.
 - **Kilitlenme koruması:** Tapo kameralar hatalı girişte kendini kilitler. Panel yanlış şifreyi kaydetmez, reddedilen şifreyi tekrar denemez, kameranın bildirdiği kilit süresi boyunca bağlanmaz ve şifre sonradan geçersiz olursa o kameranın yayınını durdurur.
@@ -148,7 +149,7 @@ tarayıcı (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬�
 & "$env:LOCALAPPDATA\kamera-paneli\venv\Scripts\python.exe" -m pytest
 ```
 
-Ayarların tamamı (port, klasörler, komut satırı dili `PANEL_LANG`) `.env.example` içinde.
+Ayarların tamamı (port, klasörler, komut satırı dili `PANEL_LANG`) `.env.example` içinde; değiştirmek için `%LOCALAPPDATA%\kamera-paneli\settings.env` olarak kopyalayın.
 
 ## Lisans
 

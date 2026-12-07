@@ -32,7 +32,8 @@ $logs = Join-Path $localDir 'logs'
 $offFlag = Join-Path $localDir 'autostart-off'
 
 function Read-Setting([string]$name, [string]$default) {
-    $envFile = Join-Path $projectDir '.env'
+    $envFile = Join-Path $localDir 'settings.env'
+    if (-not (Test-Path $envFile)) { $envFile = Join-Path $projectDir '.env' }  # older version, not moved yet
     if (Test-Path $envFile) {
         $line = Select-String -Path $envFile -Pattern "^\s*$name\s*=\s*(.+?)\s*$" | Select-Object -Last 1
         if ($line) { return $line.Matches[0].Groups[1].Value.Trim('"', "'") }

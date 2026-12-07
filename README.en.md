@@ -44,25 +44,26 @@ On first start `start.bat` installs what it needs (takes a few minutes) and open
 | Python environment and packages | `%LOCALAPPDATA%\kamera-paneli\venv` | The app itself |
 | [go2rtc](https://github.com/AlexxIT/go2rtc) | `%LOCALAPPDATA%\kamera-paneli\bin` | Carries camera video to the browser |
 | [ffmpeg](https://github.com/BtbN/FFmpeg-Builds) | `%LOCALAPPDATA%\kamera-paneli\bin` | Turns camera recordings into playable video |
+| Settings (`settings.env`) and data (cameras, passwords) | `%LOCALAPPDATA%\kamera-paneli` | Private to this computer |
 
-The programs are installed outside the project folder, so large files are not synced even if the folder lives in Dropbox/Drive.
+The project folder holds only the program itself. Settings, camera details and the programs live in `%LOCALAPPDATA%\kamera-paneli`, a folder private to this computer: even if the project folder is in Google Drive/Dropbox, camera passwords and settings are not synced to the cloud, and updating the program does not touch them. Older versions kept `.env` and `data/` in the project folder; the panel moves them to the new place on first start and deletes them from the project folder.
 
 The first start also adds a **Kamera Paneli** shortcut with the panel's icon to the Start menu and the desktop; use it from then on. (If you delete the desktop shortcut, it is not added again.) After updating the project (`git pull`), start it once with `start.bat`; it installs new packages if there are any.
 
 The panel runs **in the background**: no window stays open and a camera icon appears next to the clock. Click the icon to open the panel; right-click for **Restart**, **Log files** and **Quit panel**. If the panel stops unexpectedly, the icon tells you and starts it again. (To run the panel in a window as before: `start.bat -Console`.)
 
-**Console language:** the startup window and the tray icon follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `.env` to choose it yourself.
+**Console language:** the startup window and the tray icon follow the Windows language. Set `PANEL_LANG=en` (or `tr`) in `settings.env` to choose it yourself.
 
 ### Settings
 
-Password, phone access, port and autostart are set inside the panel: click the **settings icon** (sliders) in the top bar. Changes apply right away; no `.env` editing needed.
+Password, phone access, port and autostart are set inside the panel: click the **settings icon** (sliders) in the top bar. Changes apply right away; no file editing needed.
 
-- **Panel password:** set, change or remove it (at least 8 characters). It is not written to `.env` as plain text but as a PBKDF2 hash. Changing it asks for the current password.
+- **Panel password:** set, change or remove it (at least 8 characters). It is stored in `settings.env` as a PBKDF2 hash, not as plain text. Changing it asks for the current password.
 - **Network:** turning on "Access from phones and other devices" opens the panel to your home network and shows the computer's address (e.g. `http://192.168.1.20:8080`). This needs a password. The port is changed here too; the panel restarts itself on the new port and the page moves there.
 - **Start automatically:**
   - *Off:* you start the panel yourself (`start.bat` or the shortcut).
   - *When I sign in:* starts in the background with the icon next to the clock when you sign in to Windows. No administrator rights needed.
-  - *When the computer starts:* starts in the background even if nobody signs in (for a home server). When you sign in, the tray icon still appears, but instead of starting its own panel it attaches to the background one: it opens the panel and shows whether it is running. If the port changes while the panel runs in the background and Windows Firewall does not allow the new port, the icon tells you; right-click it and choose **Allow network access**.
+  - *When the computer starts:* starts in the background even if nobody signs in (for a home server). When you sign in, the tray icon still appears, but instead of starting its own panel it attaches to the background one: it opens the panel, shows whether it is running, and restarts or quits it. A panel quit from the icon does not start by itself again until the next boot; until then `start.bat` or the shortcut runs the panel with the icon. If the port changes while the panel runs in the background and Windows Firewall does not allow the new port, the icon tells you; right-click it and choose **Allow network access**.
 
 **Administrator approval is asked only when needed.** The panel runs with normal user rights. Windows asks for approval for just two things: setting up the "when the computer starts" task the first time, and opening the port in Windows Firewall for network access. The approval is used for that one step only and dropped when it ends. If the rule already exists, nothing is asked. Firewall rules apply to **private** networks only.
 
@@ -74,15 +75,15 @@ With a password set:
 - With "Remember me" the session lasts 30 days; otherwise it ends when the browser closes.
 - After repeated wrong attempts the wait doubles each time (30 s, 1 min, 2 min … at most 15 min).
 - Changing the password signs out every other session.
-- **Forgot the password:** open the panel **on the computer it runs on**; the sign-in screen shows **Forgot password** and you set a new one. This option does not appear or work on other devices (or through a proxy such as Tailscale). Anyone using that computer could edit `.env` anyway, so it grants no extra access.
+- **Forgot the password:** open the panel **on the computer it runs on**; the sign-in screen shows **Forgot password** and you set a new one. This option does not appear or work on other devices (or through a proxy such as Tailscale). Anyone using that computer could edit the settings file anyway, so it grants no extra access.
 
 <img src="docs/screenshots/en/7-giris.png" width="640" alt="Sign-in screen">
 
 #### Other
 
-- **Uninstall:** `uninstall.bat` removes everything the panel added to Windows: the "when the computer starts" task, the firewall rules and the shortcuts. It asks for administrator approval once. Your cameras and settings are kept; delete the folder afterwards to remove everything.
+- **Uninstall:** `uninstall.bat` removes everything the panel added to Windows: the "when the computer starts" task, the firewall rules and the shortcuts. It asks for administrator approval once. Your cameras and settings are kept; to remove everything, delete the project folder and `%LOCALAPPDATA%\kamera-paneli` afterwards.
 - Logs: `%LOCALAPPDATA%\kamera-paneli\logs`, rewritten each time the panel starts.
-- Recordings you watch from the SD card are cached up to 5 GB; older ones are deleted (`RECORDING_CACHE_MAX_GB` in `.env`).
+- Recordings you watch from the SD card are cached up to 5 GB; older ones are deleted (`RECORDING_CACHE_MAX_GB` in `settings.env`).
 - For "when the computer starts", keep the project in a normal folder such as `C:\kamera-paneli`, not in a place that is only mounted after sign-in (like Google Drive's virtual G: drive).
 
 ## Adding cameras
@@ -109,7 +110,7 @@ With a password set:
 
 ## Security and privacy
 
-- Camera details and passwords are kept only on this computer, in the `data/` folder, and are never added to git. Passwords are never sent to the browser.
+- Camera details and passwords are kept only on this computer, in `%LOCALAPPDATA%\kamera-paneli\data`; being outside the project folder, they are never synced or added to git. Passwords are never sent to the browser.
 - Optional **panel password** (see above): no endpoint answers before sign-in.
 - The video server (go2rtc) is only reachable from this computer; the browser gets live video through the panel's own (password-protected) address. Camera addresses and passwords cannot be read from the network, and only streams saved in the panel can be opened.
 - **Lockout protection:** Tapo cameras lock themselves after failed logins. The panel does not save a wrong password, does not retry a rejected one, stays away for the lock time the camera reports, and stops a camera's stream if its password later becomes invalid.
@@ -150,7 +151,7 @@ browser (web/) ──/api──▶ app/api.py ──▶ CameraService ─┬─�
 & "$env:LOCALAPPDATA\kamera-paneli\venv\Scripts\python.exe" -m pytest
 ```
 
-All settings (port, folders, console language `PANEL_LANG`) are in `.env.example`.
+All settings (port, folders, console language `PANEL_LANG`) are in `.env.example`; copy it to `%LOCALAPPDATA%\kamera-paneli\settings.env` to change them.
 
 ## License
 
