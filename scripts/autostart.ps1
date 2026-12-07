@@ -89,10 +89,15 @@ if (-not (Test-Path $python) -or -not (Test-Path (Join-Path $localDir 'bin\go2rt
 $port = Read-Setting 'PORT' '8080'
 
 # A panel already running from here (an earlier autostart or baslat.bat) is stopped; the task starts it again below.
-Stop-Panel
-Start-Sleep -Seconds 1
-if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
-    throw "Port $port is in use (is baslat.bat still open?). Close it and run this again."
+# Not when the panel's Settings window runs this script: it is a child of that panel and would stop itself
+# too. The panel then closes by itself, and the task waits until its port is free (start.ps1 -Background).
+$fromPanel = [bool]$ResultFile
+if (-not $fromPanel) {
+    Stop-Panel
+    Start-Sleep -Seconds 1
+    if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
+        throw "Port $port is in use (is baslat.bat still open?). Close it and run this again."
+    }
 }
 
 $user = if ($User) { $User } else { [Security.Principal.WindowsIdentity]::GetCurrent().Name }
@@ -121,6 +126,7 @@ if ($User) {  # elevated by another account: the user's own Startup folder
 Remove-Item (Join-Path $startup 'Kamera Paneli.lnk') -Force -ErrorAction SilentlyContinue
 
 Start-ScheduledTask -TaskName $taskName
+if ($fromPanel) { exit 0 }  # the panel moves over to the task by itself
 Write-Host 'Autostart is on. The panel is starting in the background now and will start by itself after every reboot.'
 $answering = $false
 for ($i = 0; $i -lt 60 -and -not $answering; $i++) {

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sys
 import threading
 from contextlib import asynccontextmanager
 
@@ -24,7 +25,7 @@ from app.recording_cache import RecordingCache
 from app.repository import CameraRepository, JsonCameraRepository, JsonViewRepository, ViewRepository
 from app.service import CameraService
 from app.streaming import Go2rtcServer, StreamServer
-from app.system import SystemIntegration
+from app.system import HANDOVER_EXIT, SystemIntegration
 from app.views import ViewService
 
 # go2rtc'nin API'si yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panel üzerinden alır (live_proxy).
@@ -84,6 +85,8 @@ def create_app(
     app.state.restart_requested = False
     # run() bunu gerçek yeniden başlatmayla değiştirir (ayarlar ekranında port/ağ değişince)
     app.state.request_restart = lambda: setattr(app.state, "restart_requested", True)
+    app.state.handover_requested = False
+    app.state.request_handover = lambda: setattr(app.state, "handover_requested", True)
     app.include_router(auth_web.router)
     app.include_router(live_proxy.router)
     app.include_router(settings_api.router)
@@ -126,8 +129,15 @@ def run() -> None:
             app.state.restart_requested = True
             threading.Timer(0.5, setattr, args=(server, "should_exit", True)).start()  # önce cevap gitsin
 
+        def handover(app=app, server=server):
+            app.state.handover_requested = True
+            threading.Timer(0.5, setattr, args=(server, "should_exit", True)).start()
+
         app.state.request_restart = restart
+        app.state.request_handover = handover
         server.run()
+        if app.state.handover_requested:
+            sys.exit(HANDOVER_EXIT)  # simge de kapansın; panel artık açılışta başlayan görevle çalışıyor
         if not app.state.restart_requested:
             break
         _reload_env(settings.env_file)

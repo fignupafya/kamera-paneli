@@ -18,6 +18,7 @@ from pathlib import Path
 
 from app.config import PROJECT_DIR, Settings, _default_local_dir
 from app.i18n import system_language, translate
+from app.system import HANDOVER_EXIT
 
 CREATE_NO_WINDOW = 0x08000000  # Windows: alt süreç görünmez bir konsolla açılsın
 CREATE_SUSPENDED = 0x00000004
@@ -159,6 +160,9 @@ class TrayApp:
         with self.lock:
             unexpected = not self.quitting and self.process is process
         if not unexpected:
+            return
+        if process.returncode == HANDOVER_EXIT:  # Ayarlar: panel artık açılışta başlayan görevle çalışıyor
+            self.quit()
             return
         if self.group:
             self.group.kill_all()  # sahipsiz kalan go2rtc portları tutmasın

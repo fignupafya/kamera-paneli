@@ -48,6 +48,18 @@ if ($Background) {
     # Started by Task Scheduler at boot: no window, no browser. Each start overwrites the previous log.
     # Settings can switch this off without administrator rights: the task then finds this file and stops.
     if (Test-Path (Join-Path $localDir 'autostart-off')) { exit 0 }
+    # Turned on from Settings: the panel that asked is closing now. Wait until it has let go of its ports.
+    $go2rtcPort = 1984
+    if (Test-Path $envFile) {
+        $line = Select-String -Path $envFile -Pattern '^\s*GO2RTC_API_PORT\s*=\s*[''"]?(\d+)' | Select-Object -Last 1
+        if ($line) { $go2rtcPort = [int]$line.Matches[0].Groups[1].Value }
+    }
+    for ($i = 0; $i -lt 60; $i++) {
+        $busy = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalPort -in @($port, $go2rtcPort) }
+        if (-not $busy) { break }
+        Start-Sleep -Seconds 1
+    }
     $logs = Join-Path $localDir 'logs'
     New-Item -ItemType Directory -Force $logs | Out-Null
     $env:PYTHONIOENCODING = 'utf-8'

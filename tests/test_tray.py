@@ -25,5 +25,18 @@ def test_tray_texts_follow_language_and_port(monkeypatch, tmp_path):
     assert app.url == "http://localhost:8124"
 
 
+def test_tray_quits_when_the_panel_hands_over_to_the_boot_task(tmp_path):
+    import subprocess
+    import sys
+
+    from app.config import Settings
+    from app.system import HANDOVER_EXIT
+
+    app = TrayApp(Settings(env_file=tmp_path / ".env"))
+    app.process = subprocess.Popen([sys.executable, "-c", f"raise SystemExit({HANDOVER_EXIT})"])
+    app._watch(app.process)  # yeniden başlatmaz, simgeyle birlikte kapanır
+    assert app.quitting and app.process is None
+
+
 def test_panel_answers_is_false_when_nothing_listens():
     assert panel_answers(9, timeout=0.2) is False

@@ -28,6 +28,8 @@ AUTOSTART_MODES = ("off", "logon", "boot")
 TASK_NAME = "Kamera Paneli"
 CREATE_NO_WINDOW = 0x08000000
 ELEVATION_TIMEOUT = 180  # saniye: onay penceresi + işin kendisi
+# Panel bu kodla kapanınca simge de kapanır: panel artık açılışta başlayan görevle çalışacak
+HANDOVER_EXIT = 3
 
 
 class SystemActionError(Exception):
@@ -105,26 +107,28 @@ class SystemIntegration:
 
     # ------------------------------------------------------------------ değişiklikler
 
-    def set_autostart(self, mode: str) -> None:
+    def set_autostart(self, mode: str) -> bool:
+        """Seçeneği uygular. True: görev kuruldu, bu panel kapanıp yerini görevin başlattığı panele bırakmalı."""
         if mode not in AUTOSTART_MODES:
             raise SystemActionError("Bilinmeyen otomatik başlatma seçeneği.")
         if not self.supported:
             raise SystemActionError("Otomatik başlatma yalnızca Windows'ta ayarlanabilir.")
         current = self.autostart_mode()
         if mode == current:
-            return
+            return False
         if mode == "boot":
             if self.boot_task_exists() and not self.interactive:
                 self.off_flag.unlink(missing_ok=True)  # zaten görevle çalışıyoruz: yeniden açmak yeter
-                return
+                return False
             if not self.can_elevate:
                 raise SystemActionError("Bu ayar için bilgisayarda yönetici onayı gerekir; panelin çalıştığı "
                                         "bilgisayarda oturum açıkken değiştirin.")
-            # Betik görevi kurar, bu paneli (ve simgeyi) kapatır, paneli görevle yeniden başlatır.
+            # Betik görevi kurup başlatır; görev bu panel kapanıp portu bırakınca yeni paneli açar. Betik bu
+            # panelin alt süreci olduğundan paneli kendisi kapatmaz (kendini de kapatırdı): panel kendisi çekilir.
             domain, name = os.environ.get("USERDOMAIN", ""), os.environ.get("USERNAME", "")
             user = f"{domain}\\{name}" if domain else name
             self.run_elevated("autostart.ps1", ["-User", user])
-            return
+            return True
         if current == "boot":
             self.off_flag.parent.mkdir(parents=True, exist_ok=True)
             self.off_flag.write_text("Kamera Paneli: bilgisayar açılınca başlatma kapalı.\n", encoding="utf-8")
@@ -132,6 +136,7 @@ class SystemIntegration:
             self._create_shortcut()
         else:
             self.shortcut.unlink(missing_ok=True)
+        return False
 
     def ensure_firewall(self, port: int, may_prompt: bool = True) -> str:
         """Ev ağından erişim için güvenlik duvarı kuralı: "ok" ya da "skipped" (onay istenemedi)."""

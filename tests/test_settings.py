@@ -42,7 +42,9 @@ class FakeSystem:
     def set_autostart(self, mode):
         if self.fail:
             raise SystemActionError(self.fail)
+        installed = mode == "boot" and self.interactive  # gerçekte: görev yönetici onayıyla kuruldu
         self.mode = mode
+        return installed
 
 
 def make_client(tmp_path, repository, streams, view_repository, password=None, host="127.0.0.1", client=("127.0.0.1", 5000)):
@@ -164,6 +166,15 @@ def test_autostart_modes(local):
     response = c.put("/api/settings/autostart", json={"mode": "boot"}, headers={"X-Lang": "en"})
     assert response.status_code == 400 and response.json()["detail"] == \
         "Administrator approval was not given; nothing was changed."
+
+
+def test_boot_autostart_hands_the_panel_over_to_the_task(local):
+    # Kurulum betiği bu panelin alt sürecidir, paneli kapatamaz: panel kendisi kapanır (simge de onunla)
+    c, app, _, _ = local
+    assert c.put("/api/settings/autostart", json={"mode": "logon"}).json() == {"autostart": "logon"}
+    assert not app.state.handover_requested
+    assert c.put("/api/settings/autostart", json={"mode": "boot"}).json() == {"autostart": "boot", "handover": True}
+    assert app.state.handover_requested
 
 
 def test_boot_autostart_needs_someone_at_the_computer(secured):

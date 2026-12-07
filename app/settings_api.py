@@ -182,7 +182,10 @@ async def set_autostart(body: AutostartIn, request: Request) -> dict:
     if needs_admin and not is_local(request):
         raise HTTPException(400, "Bu seçenek yönetici onayı ister; panelin çalıştığı bilgisayardan açın.")
     try:
-        await asyncio.to_thread(system.set_autostart, body.mode)
+        handover = await asyncio.to_thread(system.set_autostart, body.mode)
     except SystemActionError as error:
         raise HTTPException(400, str(error)) from error
+    if handover:  # görev kuruldu: bu panel (ve simgesi) kapanır, görevin başlattığı panel aynı portta açılır
+        request.app.state.request_handover()
+        return {"autostart": "boot", "handover": True}
     return {"autostart": system.autostart_mode()}

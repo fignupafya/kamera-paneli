@@ -116,11 +116,11 @@ function networkSection(s) {
 }
 
 /** Panel yeniden başlarken bekler, sonra (gerekirse yeni porttan) sayfayı yeniden açar. */
-async function reopenAt(port) {
+async function reopenAt(port, tries = 40) {
   body.replaceChildren(el("p", { class: "muted" }, t("Panel yeniden başlatılıyor…")));
   const origin = `${location.protocol}//${location.hostname}:${port}`;
   await sleep(1500);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < tries; i++) {
     try {
       await fetch(`${origin}/api/auth/status`, { mode: "no-cors", cache: "no-store" });
       // Port değişince tarayıcının bu adrese ait kayıtları (dil seçimi) yeni adrese taşınmaz: dili adresle ilet
@@ -164,13 +164,16 @@ async function changeAutostart(s, mode, options) {
   inputs.forEach((i) => (i.disabled = true));
   const toBoot = mode === "boot" && !s.background;
   if (toBoot) toast(t("Windows onay penceresini onaylayın. Panel arka plana geçerken sayfa birkaç saniye kopabilir."));
+  let handover = false;
   try {
-    await api.setAutostart(mode);
+    handover = Boolean((await api.setAutostart(mode)).handover);
     toast(t("Kaydedildi."));
   } catch (error) {
-    // Arka plana geçerken bu panel kapatılır; bağlantı kopması beklenen bir durum
-    if (!(toBoot && error instanceof TypeError)) toast(error.message, false);
+    // Arka plana geçerken bu panel kapanır; bağlantı kopması beklenen bir durum
+    handover = toBoot && error instanceof TypeError;
+    if (!handover) toast(error.message, false);
   }
-  if (toBoot) await reopenAt(Number(location.port || (location.protocol === "https:" ? 443 : 80)));
+  // Bu panel kapanıyor; aynı portta görevin başlattığı panel açılınca sayfa ona bağlanır
+  if (handover) await reopenAt(Number(location.port || (location.protocol === "https:" ? 443 : 80)), 90);
   else await render();
 }
