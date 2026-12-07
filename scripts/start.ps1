@@ -92,6 +92,13 @@ if (-not $Console) {
             New-PanelShortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Kamera Paneli.lnk')
             Set-Content $desktopDone 'The desktop shortcut was created once; it is not recreated if deleted.'
         }
+        # Startup shortcut (Settings > start automatically): only give an existing one the panel's icon.
+        $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Kamera Paneli.lnk'
+        if (Test-Path $startup) {
+            $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($startup)
+            $shortcut.IconLocation = (Join-Path $projectDir 'web\favicon.ico')
+            $shortcut.Save()
+        }
     } catch { Write-Warning "Could not create shortcuts: $($_.Exception.Message)" }
     Start-Process $pythonw -ArgumentList '-m', 'app.tray' -WorkingDirectory $projectDir
     Write-Host "Camera panel is starting in the background: look for the camera icon next to the clock."
