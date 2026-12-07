@@ -87,8 +87,6 @@ input:focus, select:focus, .btn:focus-visible, .icon-btn:focus-visible, .pill:fo
 .login-head h1 { font-size: 18px; }
 .login-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
 .login-mark .icon { width: 22px; height: 22px; }
-.remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
-.remember input { height: auto; accent-color: var(--accent); }
 .login-submit { justify-content: center; height: 38px; }
 .link-button { align-self: center; background: none; border: 0; padding: 2px; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
 .link-button:hover { color: var(--text); text-decoration: underline; }

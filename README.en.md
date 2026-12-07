@@ -72,7 +72,7 @@ Settings can only be changed on that computer itself or by someone signed in wit
 With a password set:
 
 - A sign-in screen appears. Until you sign in the server answers nothing: the API returns `401`, pages redirect to the sign-in screen, and no live video connection is made.
-- With "Remember me" the session lasts 30 days; otherwise it ends when the browser closes.
+- After signing in once on a device you stay signed in until you press **Sign out** (even if the browser closes). Changing the password signs out every device.
 - After repeated wrong attempts the wait doubles each time (30 s, 1 min, 2 min … at most 15 min).
 - Changing the password signs out every other session.
 - **Forgot the password:** open the panel **on the computer it runs on**; the sign-in screen shows **Forgot password** and you set a new one. This option does not appear or work on other devices (or through a proxy such as Tailscale). Anyone using that computer could edit the settings file anyway, so it grants no extra access.

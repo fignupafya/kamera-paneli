@@ -13,14 +13,13 @@ Güvenlik:
 from __future__ import annotations
 
 import asyncio
-import time
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app.auth import COOKIE_NAME, SESSION_SECONDS, _set_env_value, verify_password
-from app.auth_web import MIN_PASSWORD, AuthState, _cookie, is_local, issue_cookie, replace_password
+from app.auth import COOKIE_NAME, _set_env_value, verify_password
+from app.auth_web import MIN_PASSWORD, AuthState, is_local, issue_cookie, replace_password
 from app.system import AUTOSTART_MODES, SystemActionError, SystemIntegration
 
 router = APIRouter(prefix="/api/settings")
@@ -90,10 +89,9 @@ def set_password(body: PasswordIn, request: Request) -> JSONResponse:
     auth = _auth(request)
     if auth.enabled:
         _check_current_password(request, body.current)
-    remember = _remaining_session(request) > SESSION_SECONDS  # "beni hatırla" ile girilmişse öyle kalsın
     replace_password(request, auth, body.new)  # hemen geçerli; eski oturumların hepsi kapanır
     response = JSONResponse({"ok": True, "message": "Şifre kaydedildi. Diğer cihazlardaki oturumlar kapandı."})
-    issue_cookie(response, request, auth, remember)
+    issue_cookie(response, request, auth)
     return response
 
 
@@ -111,12 +109,6 @@ def remove_password(body: PasswordOffIn, request: Request) -> JSONResponse:
     response = JSONResponse({"ok": True, "message": "Panel şifresi kaldırıldı."})
     response.delete_cookie(COOKIE_NAME, path="/")
     return response
-
-
-def _remaining_session(request: Request) -> float:
-    token = _cookie(request.headers.get("cookie"), COOKIE_NAME) or ""
-    expires = token.split(".", 1)[0]
-    return int(expires) - time.time() if expires.isdigit() else 0
 
 
 # ---------------------------------------------------------------- ağ

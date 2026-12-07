@@ -23,8 +23,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 COOKIE_NAME = "kamera_paneli_oturum"
-REMEMBER_SECONDS = 30 * 24 * 3600  # "beni hatırla"
-SESSION_SECONDS = 12 * 3600  # tarayıcı kapanınca biten oturumun en uzun süresi
+# Giriş, çıkış yapılana dek sürer. Tarayıcılar çerezi en çok 400 gün saklar; panel kullanıldıkça çerez
+# yenilenir (REFRESH_AFTER), böylece kullanılan bir cihazda oturum hiç düşmez. Şifre değişince hepsi kapanır.
+SESSION_SECONDS = 400 * 24 * 3600
+REFRESH_AFTER = 24 * 3600  # belirteç bundan eskiyse bir sonraki istekte yenisi verilir
 _ITERATIONS = 600_000
 
 
@@ -64,11 +66,16 @@ class Sessions:
         self._password_hash = password_hash
         self._secret = _load_or_create_secret(secret_file)
 
-    def issue(self, remember: bool) -> tuple[str, int | None]:
-        """(belirteç, çerez ömrü). Ömür None ise tarayıcı kapanınca biten oturum çerezi."""
-        lifetime = REMEMBER_SECONDS if remember else SESSION_SECONDS
-        expires = int(time.time()) + lifetime
-        return f"{expires}.{self._sign(expires)}", (lifetime if remember else None)
+    def issue(self) -> tuple[str, int]:
+        """(belirteç, çerez ömrü saniye)."""
+        expires = int(time.time()) + SESSION_SECONDS
+        return f"{expires}.{self._sign(expires)}", SESSION_SECONDS
+
+    @staticmethod
+    def needs_refresh(token: str) -> bool:
+        """Geçerli bir belirteç REFRESH_AFTER'dan eskiyse True (çerez yenilensin)."""
+        expires = token.split(".", 1)[0]
+        return expires.isdigit() and int(expires) - time.time() < SESSION_SECONDS - REFRESH_AFTER
 
     def valid(self, token: str | None) -> bool:
         if not token or "." not in token:

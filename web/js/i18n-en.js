@@ -13,7 +13,6 @@ export const EN = {
   // giriş
   "Devam etmek için panel şifresini girin.": "Enter the panel password to continue.",
   "Şifre": "Password",
-  "Bu cihazda beni hatırla (30 gün)": "Remember me on this device (30 days)",
   "Giriş yap": "Sign in",
   "Şifremi unuttum": "Forgot password",
   "Yeni şifre": "New password",

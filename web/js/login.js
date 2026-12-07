@@ -73,7 +73,6 @@ form.addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json", "X-Lang": lang },
       body: JSON.stringify({
         password: document.getElementById("password").value,
-        remember: document.getElementById("remember").checked,
       }),
     });
     if (res.ok) return location.replace("/");

@@ -31,9 +31,9 @@ def test_password_hash_roundtrip_and_no_plaintext():
 def test_sessions_sign_expire_and_die_when_password_changes(tmp_path):
     secret = tmp_path / "session.key"
     sessions = Sessions(fast_hash(PASSWORD), secret)
-    token, max_age = sessions.issue(remember=True)
-    assert sessions.valid(token) and max_age == 30 * 24 * 3600
-    assert sessions.issue(remember=False)[1] is None  # tarayıcı kapanınca biten çerez
+    token, max_age = sessions.issue()
+    assert sessions.valid(token) and max_age == 400 * 24 * 3600  # çıkış yapılana dek (tarayıcı sınırı)
+    assert not Sessions.needs_refresh(token)
     expires, signature = token.split(".")
     assert not sessions.valid(f"{int(expires) + 999}.{signature}")  # süre uzatılamaz
     assert not sessions.valid(f"{int(time.time()) - 1}.{signature}")
@@ -109,11 +109,11 @@ def test_with_password_nothing_answers_before_login(secured):
 
 def test_login_cookie_access_and_logout(secured):
     assert secured.post("/api/auth/login", json={"password": "yanlis"}).status_code == 401
-    response = secured.post("/api/auth/login", json={"password": PASSWORD, "remember": True})
+    response = secured.post("/api/auth/login", json={"password": PASSWORD})
     assert response.status_code == 200
     cookie = response.headers["set-cookie"]
     assert COOKIE_NAME in cookie and "HttpOnly" in cookie and "samesite=strict" in cookie.lower()
-    assert "Max-Age=2592000" in cookie
+    assert f"Max-Age={400 * 24 * 3600}" in cookie  # tarayıcı kapanınca bitmez
     assert secured.get("/api/cameras").status_code == 200
     assert secured.get("/").status_code == 200
     assert secured.get("/api/auth/status").json()["authenticated"] is True
@@ -121,9 +121,15 @@ def test_login_cookie_access_and_logout(secured):
     assert secured.get("/api/cameras").status_code == 401
 
 
-def test_session_login_has_no_max_age(secured):
-    cookie = secured.post("/api/auth/login", json={"password": PASSWORD}).headers["set-cookie"]
-    assert "Max-Age" not in cookie and "expires" not in cookie.lower()
+def test_session_is_renewed_while_the_panel_is_used(secured, monkeypatch):
+    # Oturum çıkışa dek sürsün: eskiyen çerez panel kullanıldıkça yenilenir
+    secured.post("/api/auth/login", json={"password": PASSWORD})
+    assert "set-cookie" not in secured.get("/api/cameras").headers  # yeni çerez: yenilemeye gerek yok
+    later = time.time() + 2 * 24 * 3600
+    monkeypatch.setattr(time, "time", lambda: later)
+    response = secured.get("/api/cameras")
+    assert response.status_code == 200 and COOKIE_NAME in response.headers["set-cookie"]
+    assert f"Max-Age={400 * 24 * 3600}" in response.headers["set-cookie"]
 
 
 def test_forged_cookie_is_rejected(secured):

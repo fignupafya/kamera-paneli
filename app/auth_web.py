@@ -75,6 +75,9 @@ class AuthGuard:
             return await self.app(scope, receive, send)
         headers = {k.decode("latin-1"): v.decode("latin-1") for k, v in scope.get("headers", [])}
         if self.auth.allows(headers.get("cookie")):
+            token = _cookie(headers.get("cookie"), COOKIE_NAME)
+            if scope["type"] == "http" and Sessions.needs_refresh(token):
+                send = self._refreshing(send, secure=scope.get("scheme") == "https")
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 4401})
@@ -84,6 +87,21 @@ class AuthGuard:
             response = RedirectResponse("/login.html", status_code=303)
         await response(scope, receive, send)
 
+    def _refreshing(self, send, secure: bool):
+        """Yanıta yeni oturum çerezi ekler: panel kullanıldıkça oturum süresi baştan başlar."""
+        token, max_age = self.auth.sessions.issue()
+        cookie = f"{COOKIE_NAME}={token}; Max-Age={max_age}; Path=/; HttpOnly; SameSite=Strict"
+        if secure:
+            cookie += "; Secure"
+
+        async def wrapped(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": [*message.get("headers", []),
+                                                  (b"set-cookie", cookie.encode("latin-1"))]}
+            await send(message)
+
+        return wrapped
+
 
 # ---------------------------------------------------------------- giriş / çıkış
 
@@ -92,7 +110,7 @@ router = APIRouter(prefix="/api/auth")
 
 class LoginIn(BaseModel):
     password: str
-    remember: bool = False
+    remember: bool = False  # eski sayfalardan gelebilir; artık yok sayılır (oturum çıkışa dek sürer)
 
 
 def _auth(request: Request) -> AuthState:
@@ -106,8 +124,8 @@ def status(request: Request) -> dict:
             "can_reset": auth.enabled and is_local(request)}
 
 
-def issue_cookie(response: Response, request: Request, auth: AuthState, remember: bool) -> None:
-    token, max_age = auth.sessions.issue(remember)
+def issue_cookie(response: Response, request: Request, auth: AuthState) -> None:
+    token, max_age = auth.sessions.issue()
     response.set_cookie(COOKIE_NAME, token, max_age=max_age, httponly=True, samesite="strict",
                         secure=request.url.scheme == "https", path="/")
 
@@ -137,7 +155,7 @@ def reset(body: ResetIn, request: Request) -> Response:
         raise HTTPException(403, "Şifre yalnızca panelin çalıştığı bilgisayardan sıfırlanabilir.")
     replace_password(request, auth, body.new)
     response = JSONResponse({"ok": True})
-    issue_cookie(response, request, auth, remember=False)
+    issue_cookie(response, request, auth)
     return response
 
 
@@ -155,7 +173,7 @@ def login(body: LoginIn, request: Request) -> Response:
         raise HTTPException(401, "Şifre yanlış.")
     auth.limiter.succeeded(address)
     response = JSONResponse({"ok": True})
-    issue_cookie(response, request, auth, body.remember)
+    issue_cookie(response, request, auth)
     return response
 
 

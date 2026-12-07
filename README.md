@@ -70,7 +70,7 @@ Ayarları yalnızca o bilgisayardan ya da şifreyle giriş yapmış biri değiş
 Şifre koyulunca:
 
 - Panel açılınca giriş ekranı gelir. Giriş yapılmadan sunucu hiçbir isteğe yanıt vermez: API `401` döner, sayfalar giriş ekranına yönlenir, canlı görüntü bağlantısı kurulmaz.
-- "Beni hatırla" işaretlenirse oturum 30 gün sürer; işaretlenmezse tarayıcı kapanınca biter.
+- Bir cihazda bir kez giriş yapınca **Çıkış**'a basana dek açık kalır (tarayıcı kapansa da). Şifre değişince bütün cihazlarda oturum kapanır.
 - Art arda yanlış denemelerde bekleme süresi katlanarak artar (30 sn, 1 dk, 2 dk … en çok 15 dk).
 - Şifre değişince diğer bütün oturumlar kapanır.
 - **Şifreyi unuttuysanız:** paneli **çalıştığı bilgisayarda** açın; giriş ekranında **Şifremi unuttum** çıkar ve yeni şifre belirlenir. Bu seçenek başka cihazlarda (ve Tailscale gibi bir vekil üzerinden gelen bağlantılarda) görünmez ve çalışmaz. O bilgisayarı kullanan biri ayar dosyasını zaten değiştirebileceği için bu ek bir yetki vermez.

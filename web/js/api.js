@@ -27,7 +27,7 @@ const cam = (id) => `/cameras/${encodeURIComponent(id)}`;
 
 export const api = {
   authStatus: () => request("GET", "/auth/status"),
-  login: (password, remember) => request("POST", "/auth/login", { password, remember }),
+  login: (password) => request("POST", "/auth/login", { password }),
   logout: () => request("POST", "/auth/logout"),
 
   settings: () => request("GET", "/settings"),
