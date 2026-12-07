@@ -113,7 +113,8 @@ With a password set:
 - Camera details and passwords are kept only on this computer, in `%LOCALAPPDATA%\kamera-paneli\data`; being outside the project folder, they are never synced or added to git. Passwords are never sent to the browser.
 - Optional **panel password** (see above): no endpoint answers before sign-in.
 - The video server (go2rtc) is only reachable from this computer; the browser gets live video through the panel's own (password-protected) address. Camera addresses and passwords cannot be read from the network, and only streams saved in the panel can be opened.
-- **Lockout protection:** Tapo cameras lock themselves after failed logins. The panel does not save a wrong password, does not retry a rejected one, stays away for the lock time the camera reports, and stops a camera's stream if its password later becomes invalid.
+- **Lockout protection:** Tapo cameras lock themselves after failed logins. The panel does not save a wrong password, does not retry a rejected one, stays away for the lock time the camera reports, and stops a camera's stream if its password later becomes invalid (even while it is being watched). This applies to every brand: if the live view server reports a wrong password, that password is not tried again.
+- **No camera traffic when nobody is watching:** video is pulled only while someone is watching, and several viewers of one camera share a single connection to it. Passwords are checked only for watched cameras, when viewing starts and once a minute while watching.
 - By default the panel is only reachable from this computer. Do not expose it to the internet; use a VPN such as Tailscale for remote access.
 
 ## Architecture

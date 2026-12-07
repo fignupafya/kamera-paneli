@@ -11,6 +11,7 @@ import logging
 import os
 import sys
 import threading
+from collections import Counter
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -70,8 +71,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        await asyncio.to_thread(service.sync_streams)  # bilgileri doğrula, go2rtc'yi kayıtlı kameralarla başlat
-        watcher = asyncio.create_task(_watch(service, settings.revalidate_interval))
+        # go2rtc kayıtlı kameralarla başlar; kameralara istek gitmez (yayınlar biri izleyince açılır).
+        await asyncio.to_thread(service.sync_streams)
+        watcher = asyncio.create_task(_watch(service, app.state.viewers, settings.revalidate_interval))
         yield
         watcher.cancel()
         # İptal tamamlansın diye görev beklenir. İş parçacığında süren bir sync_streams yine de sonradan
@@ -84,6 +86,7 @@ def create_app(
     app.state.settings = settings
     app.state.streams = streams
     app.state.service = service
+    app.state.viewers = Counter()  # kamera id -> şu an canlı izleyen bağlantı sayısı (live_proxy)
     app.state.views = ViewService(views, repository)
     app.state.recording_cache = RecordingCache(settings.cache_dir / "recordings",
                                                max_bytes=settings.recording_cache_max_bytes)
@@ -108,15 +111,17 @@ def create_app(
     return app
 
 
-async def _watch(service: CameraService, interval: int) -> None:
-    """Belirli aralıklarla kayıtlı bilgilerin hâlâ geçerli olduğunu denetler (ör. TP-Link şifresi değiştiyse
-    o kameranın yayınını kapatır ki go2rtc yanlış şifreyle tekrar tekrar bağlanıp kamerayı kilitlemesin)."""
+async def _watch(service: CameraService, viewers: Counter, interval: int) -> None:
+    """İzlenen kameraların bilgilerini belirli aralıklarla denetler (ör. TP-Link şifresi değiştiyse o kameranın
+    yayınını kapatır ki go2rtc yanlış şifreyle tekrar tekrar bağlanıp kamerayı kilitlemesin).
+    Kimse izlemiyorsa kameralara hiç istek gönderilmez."""
     while True:
         await asyncio.sleep(interval)
-        try:
-            await asyncio.to_thread(service.sync_streams)
-        except Exception:  # izleme döngüsü bir hata yüzünden durmasın
-            logging.getLogger(__name__).exception("Kamera doğrulaması başarısız")
+        for camera_id in [c for c, n in viewers.items() if n > 0]:
+            try:
+                await asyncio.to_thread(service.ensure_valid, camera_id, interval * 0.9)
+            except Exception:  # izleme döngüsü bir hata (ör. silinmiş kamera) yüzünden durmasın
+                logging.getLogger(__name__).exception("Kamera doğrulaması başarısız")
 
 
 def run() -> None:

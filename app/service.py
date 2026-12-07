@@ -6,6 +6,9 @@ Web katmanı yalnızca bu sınıfı çağırır; dosyaya, go2rtc'ye ya da markal
 
 from __future__ import annotations
 
+import threading
+import time
+from collections import defaultdict
 from typing import Any
 
 from app.adapters import get_adapter
@@ -16,6 +19,11 @@ from app.streaming import StreamServer
 
 SECRET_MASK = "********"
 
+# Biri izlerken bilgiler en fazla bu kadar saniyede bir kameraya sorulur (izleyen yoksa hiç sorulmaz).
+VERIFY_MAX_AGE = 60
+# Yayın koptuktan sonraki yeniden bağlanmada zorunlu denetim, bundan sık yapılmaz.
+VERIFY_MIN_GAP = 10
+
 
 class CameraService:
     def __init__(self, repository: CameraRepository, streams: StreamServer):
@@ -25,6 +33,10 @@ class CameraService:
         # böylece yanlış bilgiyle sürekli bağlanılmaya çalışılıp kamera kilitlenmez.
         self._problems: dict[str, str] = {}
         self._applied: dict[str, str] | None = None
+        self._verified_at: dict[str, float] = {}  # kamera id -> son başarılı doğrulama (monotonic)
+        self._stale: set[str] = set()  # yayını koptu: bir sonraki bağlantıdan önce yeniden doğrulanır
+        self._verify_locks: defaultdict[str, threading.Lock] = defaultdict(threading.Lock)
+        self._apply_lock = threading.Lock()
 
     # ----- okuma
 
@@ -60,7 +72,7 @@ class CameraService:
         name = _clean_name(name)
         camera = Camera(id=self._unique_id(name), name=name, kind=kind, settings=_validated(kind, settings))
         self._repo.save(camera)
-        self._problems.pop(camera.id, None)
+        self._mark_verified(camera.id)
         self.sync_streams()
         return camera
 
@@ -69,13 +81,15 @@ class CameraService:
         settings = self._with_saved_secrets(current, kind, settings)
         camera = Camera(id=current.id, name=_clean_name(name), kind=kind, settings=_validated(kind, settings))
         self._repo.save(camera)
-        self._problems.pop(camera.id, None)
+        self._mark_verified(camera.id)
         self.sync_streams()
         return camera
 
     def delete(self, camera_id: str) -> None:
         self._repo.delete(camera_id)
         self._problems.pop(camera_id, None)
+        self._verified_at.pop(camera_id, None)
+        self._stale.discard(camera_id)
         self.sync_streams()
 
     # ----- bağlantı testi
@@ -118,29 +132,65 @@ class CameraService:
                 table[camera.stream_name(quality)] = source
         return table
 
-    def revalidate(self) -> None:
-        """Kayıtlı bilgilerin hâlâ geçerli olduğunu denetler (açılışta ve belirli aralıklarla).
-
-        Geçersiz olan kameranın yayını kapatılır ve sorun arayüzde gösterilir; bilgiler düzeltilip
-        kaydedilene kadar o kameraya yeniden bağlanılmaz.
-        """
+    def camera_for_stream(self, stream_name: str) -> Camera | None:
+        """Yayın adının ait olduğu kamera (yayını durdurulmuş olsa da)."""
         for camera in self._repo.list():
-            if camera.id in self._problems:
-                continue  # zaten durdurulmuş: kullanıcı düzeltene kadar tekrar denenmez
+            qualities = get_adapter(camera.kind).stream_sources(camera.settings)
+            if any(camera.stream_name(q) == stream_name for q in qualities):
+                return camera
+        return None
+
+    def ensure_valid(self, camera_id: str, max_age: float = VERIFY_MAX_AGE) -> str | None:
+        """Kayıtlı bilgilerin hâlâ geçerli olduğunu gerekirse kameraya sorar; sorun varsa onu döndürür.
+
+        Kameraya yalnızca biri izlerken gidilir (bağlanmadan hemen önce ve izlenirken belirli aralıklarla);
+        kimse bakmıyorsa hiç istek gönderilmez. Geçersiz çıkan kameranın yayını kapatılır ve bilgiler
+        düzeltilip kaydedilene kadar o kameraya bir daha bağlanılmaz (yanlış şifreyle tekrar tekrar
+        denemek kamerayı kilitler).
+        """
+        with self._verify_locks[camera_id]:  # aynı kamera için aynı anda tek denetim
+            if camera_id in self._problems:
+                return self._problems[camera_id]
+            age = time.monotonic() - self._verified_at.get(camera_id, float("-inf"))
+            if age < max_age and not (camera_id in self._stale and age >= VERIFY_MIN_GAP):
+                return None
+            camera = self._repo.get(camera_id)
             try:
                 get_adapter(camera.kind).verify(camera.settings)
             except ValidationError as e:
-                self._problems[camera.id] = str(e)
+                return self.stop_stream(camera_id, str(e))
+            self._mark_verified(camera_id)
+            return None
+
+    def mark_stale(self, camera_id: str) -> None:
+        """Yayın beklenmedik biçimde koptu (ör. şifre değişti): yeniden bağlanmadan önce doğrulansın."""
+        self._stale.add(camera_id)
+
+    def stop_stream(self, camera_id: str, problem: str) -> str:
+        """Kameranın yayınını kapatır; bilgiler düzeltilip kaydedilene kadar ona bağlanılmaz."""
+        self._problems[camera_id] = problem
+        self._verified_at.pop(camera_id, None)
+        self._stale.discard(camera_id)
+        self.sync_streams()
+        return problem
 
     def sync_streams(self) -> None:
-        """go2rtc'yi kayıtlı kameralarla eşitler; yayın listesi değişmediyse yeniden başlatmaz."""
-        self.revalidate()
-        table = self.stream_table()
-        if table != self._applied:
-            self._streams.apply(table)
-            self._applied = table
+        """go2rtc'yi kayıtlı kameralarla eşitler; yayın listesi değişmediyse yeniden başlatmaz.
+
+        Kameralara istek göndermez: bilgiler yalnızca izlenirken denetlenir (bkz. ensure_valid).
+        """
+        with self._apply_lock:
+            table = self.stream_table()
+            if table != self._applied:
+                self._streams.apply(table)
+                self._applied = table
 
     # ----- yardımcılar
+
+    def _mark_verified(self, camera_id: str) -> None:
+        self._problems.pop(camera_id, None)
+        self._stale.discard(camera_id)
+        self._verified_at[camera_id] = time.monotonic()
 
     @staticmethod
     def _with_saved_secrets(current: Camera, kind: str, settings: dict[str, Any]) -> dict[str, Any]:

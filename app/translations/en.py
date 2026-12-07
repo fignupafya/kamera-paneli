@@ -249,4 +249,6 @@ EN: dict[str, str] = {
     "Yönetici onayı istenemedi.": "Could not ask for administrator approval.",
     "İşlem zamanında bitmedi.": "The operation did not finish in time.",
     "İşlem başarısız oldu (çıkış kodu {code}).": "The operation failed (exit code {code}).",
+    "Kamera kullanıcı adı/şifreyi kabul etmedi. Düzenle'den bilgileri kontrol edin.":
+        "The camera did not accept the username/password. Check the details under Edit.",
 }

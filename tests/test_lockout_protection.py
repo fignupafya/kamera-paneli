@@ -29,7 +29,8 @@ def test_password_that_becomes_invalid_stops_stream_and_is_not_retried(service, 
     assert camera.id in streams.applied[-1]
 
     tapo_camera.reject = True  # ör. TP-Link şifresi sonradan değişti
-    service.sync_streams()  # dakikalık denetim
+    service._verified_at[camera.id] -= 120
+    service.ensure_valid(camera.id)  # izlenirken yapılan denetim
     assert camera.id not in streams.applied[-1]
     view = service.public_view(camera)
     assert view["problem"] and view["streams"] == {}
@@ -37,6 +38,7 @@ def test_password_that_becomes_invalid_stops_stream_and_is_not_retried(service, 
 
     calls = tapo_camera.calls
     for _ in range(5):
+        service.ensure_valid(camera.id, max_age=0)
         service.sync_streams()
     assert tapo_camera.calls == calls  # durdurulan kamera kullanıcı düzeltene kadar hiç denenmez
 

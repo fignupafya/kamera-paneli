@@ -3,6 +3,7 @@
 // go2rtc'nin hazır oynatıcı sayfası yerine temel bileşen kullanılır; böylece görünüm, tam ekran ve
 // hata mesajları bizim elimizde olur. Kamera bilgileri reddederse (401) bileşen kendiliğinden
 // 15 saniyede bir yeniden bağlanmaya çalışır; bu kilitlenmeye yol açabileceği için o durumda durdurulur.
+// Panel de aynı durumda yayını sunucu tarafında kapatır ("panel-stopped" mesajı, bkz. app/live_proxy.py).
 
 import { el } from "./ui.js";
 import { t } from "./i18n.js";
@@ -33,12 +34,21 @@ export function loadPlayer() {
 
         onopen() {
           const result = super.onopen();
-          this.onmessage.ui = (msg) => msg.type === "error" && this.fail(String(msg.value));
+          this.onmessage.ui = (msg) => {
+            if (msg.type === "error") this.fail(String(msg.value));
+            else if (msg.type === "panel-stopped") this.halt(String(msg.value)); // panel yayını durdurdu
+          };
           return result;
         }
 
+        halt(problem) {
+          this.stopped = true; // sunucu bu kameraya bağlanmıyor: tekrar denemenin anlamı yok
+          this.ondisconnect();
+          this.show(problem ? t("Yayın durduruldu: {problem}", { problem }) : t("Canlı görüntü sunucusuna bağlanılamadı."), true);
+        }
+
         fail(error) {
-          if (/\b401\b|unauthori[sz]ed|auth/i.test(error)) {
+          if (/\b401\b|unauthori[sz]ed|auth|wrong user|user\/pass|password/i.test(error)) {
             this.stopped = true; // yanlış bilgiyle tekrar tekrar bağlanmak kamerayı kilitler
             this.ondisconnect();
             this.show(t("Kamera kullanıcı adı/şifreyi kabul etmedi. Bağlantı durduruldu; Düzenle'den bilgileri kontrol edin."), true);

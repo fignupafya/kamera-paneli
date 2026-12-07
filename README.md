@@ -111,7 +111,8 @@ Sağ üstte **Kamera ekle**. **Bağlantıyı dene** bilgileri kaydetmeden dener 
 - Kamera bilgileri ve şifreler yalnızca bu bilgisayarda, `%LOCALAPPDATA%\kamera-paneli\data` klasöründe tutulur; proje klasöründe olmadıkları için eşitlenmez ve git'e eklenmez. Şifreler tarayıcıya hiç gönderilmez.
 - İsteğe bağlı **panel şifresi** (bkz. yukarıda): giriş yapılmadan hiçbir uç yanıt vermez.
 - Görüntü sunucusu (go2rtc) yalnızca bu bilgisayara açıktır; tarayıcı canlı görüntüyü panelin kendi (şifreli) adresinden alır. Böylece kamera adresleri ve şifreleri ağdan okunamaz, yalnızca panelde kayıtlı yayınlar açılabilir.
-- **Kilitlenme koruması:** Tapo kameralar hatalı girişte kendini kilitler. Panel yanlış şifreyi kaydetmez, reddedilen şifreyi tekrar denemez, kameranın bildirdiği kilit süresi boyunca bağlanmaz ve şifre sonradan geçersiz olursa o kameranın yayınını durdurur.
+- **Kilitlenme koruması:** Tapo kameralar hatalı girişte kendini kilitler. Panel yanlış şifreyi kaydetmez, reddedilen şifreyi tekrar denemez, kameranın bildirdiği kilit süresi boyunca bağlanmaz ve şifre sonradan geçersiz olursa (yayın açıkken bile) o kameranın yayınını durdurur. Bu kural her marka için geçerlidir: canlı görüntü sunucusu "şifre yanlış" derse aynı şifre bir daha denenmez.
+- **Kimse bakmıyorsa kameralara istek gitmez:** Görüntü yalnızca biri izlerken çekilir; birden fazla kişi aynı kamerayı izlese de kameraya tek bağlantı gider. Şifre kontrolü de yalnızca izlenen kameralar için, izlemeye başlarken ve izlenirken dakikada bir yapılır.
 - Panel varsayılan olarak yalnızca bu bilgisayardan açılır. İnternete açmayın; dışarıdan erişim için Tailscale gibi bir VPN kullanın.
 
 ## Mimari
